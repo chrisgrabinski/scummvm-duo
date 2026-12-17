@@ -22,6 +22,7 @@
 #ifndef _ANDROID_JNI_H_
 #define _ANDROID_JNI_H_
 
+#include "backends/platform/android/duo-menu.h"
 #include <jni.h>
 #include <semaphore.h>
 #include <pthread.h>
@@ -89,6 +90,10 @@ public:
 	static bool setTextInClipboard(const Common::U32String &text);
 	static bool isConnectionLimited();
 	static void showVirtualKeyboard(bool enable);
+	// ScummVM Duo: the in-game menu on the lower display (duo-menu.cpp)
+	static bool duoMenuShow(const Common::String &title, bool canSave, bool canLoad, int newSlot,
+	                        const Common::Array<DuoMenu::SaveInfo> &saves, const Common::String &message);
+	static void duoMenuHide();
 	static void showOnScreenControls(int enableMask);
 	static void setTouchMode(int touchMode);
 	static int getTouchMode();
@@ -153,6 +158,8 @@ private:
 	static jmethodID _MID_isConnectionLimited;
 	static jmethodID _MID_setWindowCaption;
 	static jmethodID _MID_showVirtualKeyboard;
+	static jmethodID _MID_duoMenuShow;
+	static jmethodID _MID_duoMenuHide;
 	static jmethodID _MID_showOnScreenControls;
 	static jmethodID _MID_setTouchMode;
 	static jmethodID _MID_getTouchMode;

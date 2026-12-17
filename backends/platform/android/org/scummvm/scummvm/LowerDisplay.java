@@ -40,7 +40,10 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 	private final DisplayManager _displayManager;
 	private final Handler _handler = new Handler(Looper.getMainLooper());
 	private LowerPresentation _presentation;
+	private volatile boolean _showing;
 	private boolean _started;
+	// The in-game menu while it is open; shown again when the presentation is recreated
+	private app.scummvmduo.frontend.MenuState _menuState;
 
 	LowerDisplay(Activity activity, ScummVM scummvm, MainSurfaceSize mainSize) {
 		_activity = activity;
@@ -85,6 +88,9 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 		try {
 			_presentation = new LowerPresentation(_activity, display);
 			_presentation.show();
+			_showing = true;
+			if (_menuState != null)
+				_presentation.menu().show(_menuState);
 		} catch (WindowManager.InvalidDisplayException e) {
 			Log.w(ScummVM.LOG_TAG, "Lower display: cannot show the presentation", e);
 			_presentation = null;
@@ -92,10 +98,33 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 	}
 
 	private void dismiss() {
+		_showing = false;
 		if (_presentation != null) {
 			_presentation.dismiss();
 			_presentation = null;
 		}
+	}
+
+	/** Whether the lower screen is there; any thread. */
+	boolean isShowing() {
+		return _showing;
+	}
+
+	void showMenu(app.scummvmduo.frontend.MenuState state) {
+		_menuState = state;
+		if (_presentation != null)
+			_presentation.menu().show(state);
+	}
+
+	void hideMenu() {
+		_menuState = null;
+		if (_presentation != null)
+			_presentation.menu().hide();
+	}
+
+	/** A key event while the menu is open: true when the menu took it. */
+	boolean menuKey(android.view.KeyEvent event) {
+		return _presentation != null && _presentation.menu().handleKey(event);
 	}
 
 	@Override
@@ -129,7 +158,22 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			SurfaceView view = new SurfaceView(getContext());
 			view.getHolder().addCallback(this);
 			view.setOnTouchListener(this);
-			setContentView(view);
+			android.widget.FrameLayout root = new android.widget.FrameLayout(getContext());
+			root.addView(view);
+			_menu = new app.scummvmduo.frontend.InGameMenu(getContext(), (command, slot, description) -> {
+				_scummvm.duoMenuCommand(command, slot, description);
+				return kotlin.Unit.INSTANCE;
+			});
+			root.addView(_menu);
+			setContentView(root);
+		}
+
+		private app.scummvmduo.frontend.InGameMenu _menu;
+
+		app.scummvmduo.frontend.InGameMenu menu() {
+			if (_menu == null)
+				create(); // onCreate has not run yet
+			return _menu;
 		}
 
 		@Override

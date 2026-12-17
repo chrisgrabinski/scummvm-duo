@@ -98,6 +98,8 @@ jmethodID JNI::_MID_setTextInClipboard = 0;
 jmethodID JNI::_MID_isConnectionLimited = 0;
 jmethodID JNI::_MID_setWindowCaption = 0;
 jmethodID JNI::_MID_showVirtualKeyboard = 0;
+jmethodID JNI::_MID_duoMenuShow = 0;
+jmethodID JNI::_MID_duoMenuHide = 0;
 jmethodID JNI::_MID_showOnScreenControls = 0;
 jmethodID JNI::_MID_setTouchMode = 0;
 jmethodID JNI::_MID_getTouchMode = 0;
@@ -155,7 +157,10 @@ const JNINativeMethod JNI::_natives[] = {
 		(void *)JNI::getNativeVersionInfo },
 	// ScummVM Duo: the lower display
 	{ "setLowerSurface", "(Landroid/view/Surface;II)V",
-		(void *)AndroidLowerDisplay::setSurface }
+		(void *)AndroidLowerDisplay::setSurface },
+	// ScummVM Duo: what the in-game menu on the lower display asks for
+	{ "duoMenuCommand", "(IILjava/lang/String;)V",
+		(void *)DuoMenu::command }
 };
 
 JNI::JNI() {
@@ -420,6 +425,75 @@ void JNI::setWindowCaption(const Common::U32String &caption) {
 	}
 
 	env->DeleteLocalRef(java_caption);
+}
+
+bool JNI::duoMenuShow(const Common::String &title, bool canSave, bool canLoad, int newSlot,
+                      const Common::Array<DuoMenu::SaveInfo> &saves, const Common::String &message) {
+	JNIEnv *env = JNI::getEnv();
+	const jsize count = saves.size();
+
+	jclass stringClass = env->FindClass("java/lang/String");
+	jintArray slots = env->NewIntArray(count);
+	jobjectArray descriptions = env->NewObjectArray(count, stringClass, nullptr);
+	jobjectArray dates = env->NewObjectArray(count, stringClass, nullptr);
+	jbooleanArray autosaves = env->NewBooleanArray(count);
+	jintArray sizes = env->NewIntArray(count * 2);
+
+	size_t totalPixels = 0;
+	for (const DuoMenu::SaveInfo &info : saves)
+		totalPixels += info.pixels.size();
+	jintArray pixels = env->NewIntArray(totalPixels);
+
+	size_t offset = 0;
+	for (jsize i = 0; i < count; ++i) {
+		const DuoMenu::SaveInfo &info = saves[i];
+		const jint slot = info.slot;
+		env->SetIntArrayRegion(slots, i, 1, &slot);
+		jstring description = env->NewStringUTF(info.description.c_str());
+		env->SetObjectArrayElement(descriptions, i, description);
+		env->DeleteLocalRef(description);
+		jstring date = env->NewStringUTF(info.date.c_str());
+		env->SetObjectArrayElement(dates, i, date);
+		env->DeleteLocalRef(date);
+		const jboolean autosave = info.autosave;
+		env->SetBooleanArrayRegion(autosaves, i, 1, &autosave);
+		const jint size[2] = { info.width, info.height };
+		env->SetIntArrayRegion(sizes, i * 2, 2, size);
+		if (!info.pixels.empty()) {
+			env->SetIntArrayRegion(pixels, offset, info.pixels.size(), (const jint *)info.pixels.data());
+			offset += info.pixels.size();
+		}
+	}
+
+	jstring jtitle = env->NewStringUTF(title.c_str());
+	jstring jmessage = env->NewStringUTF(message.c_str());
+	const jboolean shown = env->CallBooleanMethod(_jobj, _MID_duoMenuShow, jtitle, canSave, canLoad, newSlot,
+	                                              slots, descriptions, dates, autosaves, sizes, pixels, jmessage);
+	if (env->ExceptionCheck()) {
+		LOGE("Error trying to show the in-game menu");
+		env->ExceptionDescribe();
+		env->ExceptionClear();
+	}
+
+	env->DeleteLocalRef(jmessage);
+	env->DeleteLocalRef(jtitle);
+	env->DeleteLocalRef(pixels);
+	env->DeleteLocalRef(sizes);
+	env->DeleteLocalRef(autosaves);
+	env->DeleteLocalRef(dates);
+	env->DeleteLocalRef(descriptions);
+	env->DeleteLocalRef(slots);
+	env->DeleteLocalRef(stringClass);
+	return shown;
+}
+
+void JNI::duoMenuHide() {
+	JNIEnv *env = JNI::getEnv();
+	env->CallVoidMethod(_jobj, _MID_duoMenuHide);
+	if (env->ExceptionCheck()) {
+		env->ExceptionDescribe();
+		env->ExceptionClear();
+	}
 }
 
 void JNI::showVirtualKeyboard(bool enable) {
@@ -814,6 +888,8 @@ void JNI::create(JNIEnv *env, jobject self, jobject asset_manager,
 	FIND_METHOD(, isConnectionLimited, "()Z");
 	FIND_METHOD(, setWindowCaption, "(Ljava/lang/String;)V");
 	FIND_METHOD(, showVirtualKeyboard, "(Z)V");
+	FIND_METHOD(, duoMenuShow, "(Ljava/lang/String;ZZI[I[Ljava/lang/String;[Ljava/lang/String;[Z[I[ILjava/lang/String;)Z");
+	FIND_METHOD(, duoMenuHide, "()V");
 	FIND_METHOD(, showOnScreenControls, "(I)V");
 	FIND_METHOD(, setTouchMode, "(I)V");
 	FIND_METHOD(, getTouchMode, "()I");

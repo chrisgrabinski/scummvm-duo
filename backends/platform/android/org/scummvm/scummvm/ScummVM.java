@@ -90,6 +90,8 @@ public abstract class ScummVM implements SurfaceHolder.Callback,
 
 	// ScummVM Duo: the surface of the lower display (null when it goes away), see LowerDisplay
 	final public native void setLowerSurface(android.view.Surface surface, int width, int height);
+	// ScummVM Duo: what the in-game menu on the lower display asks for (DuoMenu::Command)
+	final public native void duoMenuCommand(int command, int slot, String description);
 
 	// CompatHelpers.WindowInsets.SystemInsetsListener interface
 	@Override
@@ -114,6 +116,13 @@ public abstract class ScummVM implements SurfaceHolder.Callback,
 	abstract protected void setWindowCaption(String caption);
 	/** @noinspection unused */ @Keep
 	abstract protected void showVirtualKeyboard(boolean enable);
+
+	// ScummVM Duo: the in-game menu on the lower display; false when there is none
+	abstract protected boolean duoMenuShow(String title, boolean canSave, boolean canLoad, int newSlot,
+	                                       int[] slots, String[] descriptions, String[] dates, boolean[] autosaves,
+	                                       int[] sizes, int[] pixels, String message);
+
+	abstract protected void duoMenuHide();
 	/** @noinspection unused */ @Keep
 	abstract protected void showOnScreenControls(int enableMask);
 	/** @noinspection unused */ @Keep

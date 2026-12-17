@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<!-- ScummVM Duo: a button's own label in the in-game menu (InGameMenu.kt) -->
+	<item name="duo_menu_label" type="id" />
+</resources>

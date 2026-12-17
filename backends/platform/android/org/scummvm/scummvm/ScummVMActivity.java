@@ -983,6 +983,46 @@ public class ScummVMActivity extends Activity {
 		}
 
 		@Override
+		protected boolean duoMenuShow(String title, boolean canSave, boolean canLoad, int newSlot,
+		                              int[] slots, String[] descriptions, String[] dates, boolean[] autosaves,
+		                              int[] sizes, int[] pixels, String message) {
+			final LowerDisplay lower = _lowerDisplay;
+			if (lower == null || !lower.isShowing())
+				return false;
+			java.util.ArrayList<app.scummvmduo.frontend.SaveSlot> saves = new java.util.ArrayList<>();
+			int offset = 0;
+			for (int i = 0; i < slots.length; ++i) {
+				final int w = sizes[i * 2], h = sizes[i * 2 + 1];
+				android.graphics.Bitmap thumbnail = null;
+				if (w > 0 && h > 0) {
+					thumbnail = android.graphics.Bitmap.createBitmap(pixels, offset, w, w, h, android.graphics.Bitmap.Config.ARGB_8888);
+					offset += w * h;
+				}
+				saves.add(new app.scummvmduo.frontend.SaveSlot(slots[i], descriptions[i], dates[i], autosaves[i], thumbnail));
+			}
+			final app.scummvmduo.frontend.MenuState state =
+				new app.scummvmduo.frontend.MenuState(title, canSave, canLoad, newSlot, saves, message);
+			runOnUiThread(new Runnable() {
+				public void run() {
+					lower.showMenu(state);
+				}
+			});
+			return true;
+		}
+
+		@Override
+		protected void duoMenuHide() {
+			final LowerDisplay lower = _lowerDisplay;
+			if (lower == null)
+				return;
+			runOnUiThread(new Runnable() {
+				public void run() {
+					lower.hideMenu();
+				}
+			});
+		}
+
+		@Override
 		protected void showVirtualKeyboard(final boolean enable) {
 			runOnUiThread(new Runnable() {
 				public void run() {
@@ -1437,6 +1477,15 @@ public class ScummVMActivity extends Activity {
 			public int getMainHeight() { return _main_surface.getHeight(); }
 		});
 		_lowerDisplay.start();
+	}
+
+	// ScummVM Duo: while the in-game menu is open on the lower display, the
+	// controller drives it (that window never has key focus)
+	@Override
+	public boolean dispatchKeyEvent(KeyEvent event) {
+		if (_lowerDisplay != null && _lowerDisplay.menuKey(event))
+			return true;
+		return super.dispatchKeyEvent(event);
 	}
 
 	@Override
