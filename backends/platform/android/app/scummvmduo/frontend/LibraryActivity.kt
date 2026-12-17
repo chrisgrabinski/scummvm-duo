@@ -41,11 +41,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -106,11 +107,8 @@ private val OnAccent: Color @Composable @ReadOnlyComposable get() = LocalLibrary
 private val Ink: Color @Composable @ReadOnlyComposable get() = LocalLibraryTheme.current.text
 private val Muted: Color @Composable @ReadOnlyComposable get() = LocalLibraryTheme.current.muted
 
-/** The base text style of a theme: its colour, and DOTT's shadow in Whacky. */
-private fun LibraryTheme.textStyle(base: TextStyle) = base.copy(
-	color = text,
-	shadow = if (shadow == Color.Transparent) null else Shadow(shadow, Offset(3f, 3f), 0f),
-)
+/** The base text style of a theme. */
+private fun LibraryTheme.textStyle(base: TextStyle) = base.copy(color = text)
 
 private val Geist = FontFamily(
 	Font(R.font.geist_regular, FontWeight.Normal),
@@ -118,6 +116,9 @@ private val Geist = FontFamily(
 	Font(R.font.geist_semibold, FontWeight.SemiBold),
 	Font(R.font.geist_bold, FontWeight.Bold),
 )
+
+/** Geist Pixel's square cut, for the app's name. */
+private val GeistPixel = FontFamily(Font(R.font.geist_pixel_square, FontWeight.Normal))
 
 /** Material's type scale, all in Geist. */
 private val GeistTypography = Typography().run {
@@ -172,13 +173,13 @@ class LibraryActivity : ComponentActivity() {
 						resumes = resumes,
 						covers = coverBitmaps,
 						onPlay = ::play,
-						onAddFolder = { pickFolder.launch(null) },
-						onAdvanced = ::openScummVM,
 						onSettings = { editing = it.target },
 						onAppSettings = { showSettings = true },
 					)
 					if (showSettings)
 						AppSettingsDialog(theme, onTheme = { theme = it; ThemePreference.save(this, it) },
+							onAddFolder = { showSettings = false; pickFolder.launch(null) },
+							onAdvanced = { showSettings = false; openScummVM() },
 							onDismiss = { showSettings = false })
 					games.find { it.target == editing }?.let { game ->
 						SettingsDialog(game, covers = coverBitmaps[game.target],
@@ -294,8 +295,6 @@ private fun Library(
 	resumes: Int,
 	covers: Map<String, Bitmap>,
 	onPlay: (Game) -> Unit,
-	onAddFolder: () -> Unit,
-	onAdvanced: () -> Unit,
 	onSettings: (Game) -> Unit,
 	onAppSettings: () -> Unit,
 ) {
@@ -316,20 +315,16 @@ private fun Library(
 
 	Column(modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 18.dp)) {
 		Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(HEADER_HEIGHT)) {
-			Text("ScummVM Duo", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
+			Text("ScummVM Duo", fontFamily = GeistPixel, fontSize = 26.sp)
 			Spacer(Modifier.width(28.dp))
 			SearchField(query, { query = it }, Modifier.weight(1f))
 			Spacer(Modifier.width(12.dp))
-			PillButton("Add folder", onAddFolder, primary = true)
-			Spacer(Modifier.width(8.dp))
-			PillButton("Advanced", onAdvanced)
-			Spacer(Modifier.width(8.dp))
-			PillButton("Settings", onAppSettings)
+			PillButton("Settings", onAppSettings, icon = Lucide.Settings)
 		}
 		Spacer(Modifier.height(18.dp))
 		if (games.isEmpty()) {
 			Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-				Text("No games yet. Add the folder your games are in.", fontSize = 18.sp)
+				Text("No games yet. Add the folder your games are in under Settings.", fontSize = 18.sp)
 			}
 		} else {
 			LazyVerticalGrid(
@@ -356,8 +351,24 @@ private fun Library(
 				}
 			}
 		}
-		Text("A  Play     Y / hold  Game settings     B  Back", fontSize = 12.sp, color = Muted,
-			modifier = Modifier.padding(top = 8.dp).align(Alignment.End))
+		Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically,
+				modifier = Modifier.padding(top = 8.dp).align(Alignment.End)) {
+			ButtonHint("A", "Play")
+			ButtonHint("Y", "Game settings (or hold)")
+			ButtonHint("B", "Back")
+		}
+	}
+}
+
+/** A controller button, its letter in a circle, and what it does. */
+@Composable
+private fun ButtonHint(button: String, action: String) {
+	Row(verticalAlignment = Alignment.CenterVertically) {
+		Box(Modifier.size(20.dp).border(1.5.dp, Muted, CircleShape), contentAlignment = Alignment.Center) {
+			Text(button, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Muted)
+		}
+		Spacer(Modifier.width(6.dp))
+		Text(action, fontSize = 12.sp, color = Muted)
 	}
 }
 
@@ -412,10 +423,14 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
 				}
 			},
 		decorationBox = { inner ->
-			Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
-				if (query.isEmpty())
-					Text("Search games", fontSize = 15.sp, color = Muted)
-				inner()
+			Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+				Icon(Lucide.Search, contentDescription = null, tint = Muted, modifier = Modifier.size(18.dp))
+				Spacer(Modifier.width(10.dp))
+				Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+					if (query.isEmpty())
+						Text("Search games", fontSize = 15.sp, color = Muted)
+					inner()
+				}
 			}
 		},
 	)
@@ -423,7 +438,8 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
 
 /** A header button: filled in the accent colour for the main action, quiet otherwise. */
 @Composable
-private fun PillButton(text: String, onClick: () -> Unit, primary: Boolean = false) {
+private fun PillButton(text: String, onClick: () -> Unit, primary: Boolean = false, icon: ImageVector? = null,
+		modifier: Modifier = Modifier) {
 	val interaction = remember { MutableInteractionSource() }
 	val focused by interaction.collectIsFocusedAsState()
 	val shape = RoundedCornerShape(50)
@@ -433,16 +449,22 @@ private fun PillButton(text: String, onClick: () -> Unit, primary: Boolean = fal
 		else -> Tile
 	}
 	Box(
-		modifier = Modifier
+		modifier = modifier
 			.height(HEADER_HEIGHT)
 			.clip(shape)
 			.background(fill, shape)
 			.border(2.dp, if (focused) (if (primary) Ink else Accent) else Outline, shape)
 			.clickable(interactionSource = interaction, indication = null, onClick = onClick)
-			.padding(horizontal = 22.dp),
+			.padding(horizontal = if (icon != null) 18.dp else 22.dp),
 		contentAlignment = Alignment.Center,
 	) {
-		Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (primary) OnAccent else Ink)
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			if (icon != null) {
+				Icon(icon, contentDescription = null, tint = if (primary) OnAccent else Ink, modifier = Modifier.size(18.dp))
+				Spacer(Modifier.width(8.dp))
+			}
+			Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (primary) OnAccent else Ink)
+		}
 	}
 }
 
@@ -485,7 +507,7 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
 			}
 		}
 		Text(game.title, color = if (focused) Accent else Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-			maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+			lineHeight = 18.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
 		if (game.subtitle.isNotEmpty())
 			Text(game.subtitle, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
 				modifier = Modifier.padding(top = 2.dp))
@@ -523,18 +545,17 @@ private fun SettingsDialog(game: Game, covers: Bitmap?, onChange: (String, Strin
 			}
 			Column(Modifier.weight(1f)) {
 				ProvideTextStyle(LocalLibraryTheme.current.textStyle(MaterialTheme.typography.bodyMedium)) {
-					Text(game.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+					DialogHeader(game.title, onDismiss)
 					Text(listOf(game.subtitle, "applies from the next start").filter { it.isNotEmpty() }.joinToString(" · "),
-						fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
+						fontSize = 13.sp, color = Muted, modifier = Modifier.padding(start = 56.dp, top = 2.dp, bottom = 14.dp))
 					Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
 						GAME_SETTINGS.forEachIndexed { i, setting ->
 							SettingRow(game, setting, onChange, if (i == 0) Modifier.focusRequester(first) else Modifier)
 						}
 					}
 					Row(Modifier.padding(top = 18.dp)) {
-						PillButton("Reset to defaults", onReset)
 						Spacer(Modifier.weight(1f))
-						PillButton("Done", onDismiss, primary = true)
+						PillButton("Reset to defaults", onReset)
 					}
 				}
 			}
@@ -580,7 +601,8 @@ private fun SettingRow(game: Game, setting: Setting, onChange: (String, String?)
 
 /** The library's own settings: for now the colour theme. */
 @Composable
-private fun AppSettingsDialog(current: LibraryTheme, onTheme: (LibraryTheme) -> Unit, onDismiss: () -> Unit) {
+private fun AppSettingsDialog(current: LibraryTheme, onTheme: (LibraryTheme) -> Unit, onAddFolder: () -> Unit,
+		onAdvanced: () -> Unit, onDismiss: () -> Unit) {
 	val first = remember { FocusRequester() }
 	LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 	Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -599,7 +621,13 @@ private fun AppSettingsDialog(current: LibraryTheme, onTheme: (LibraryTheme) -> 
 				.padding(24.dp),
 		) {
 			ProvideTextStyle(current.textStyle(MaterialTheme.typography.bodyMedium)) {
-				Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = LocalLibraryTheme.current.heading)
+				DialogHeader("Settings", onDismiss)
+				Text("Games", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Muted,
+					modifier = Modifier.padding(top = 18.dp, bottom = 10.dp))
+				Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+					PillButton("Add folder", onAddFolder, primary = true, icon = Lucide.FolderPlus)
+					PillButton("Advanced: ScummVM launcher", onAdvanced, icon = Lucide.SquareTerminal)
+				}
 				Text("Theme", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Muted,
 					modifier = Modifier.padding(top = 14.dp, bottom = 10.dp))
 				Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -609,10 +637,7 @@ private fun AppSettingsDialog(current: LibraryTheme, onTheme: (LibraryTheme) -> 
 								Modifier.focusRequester(first) else Modifier))
 					}
 				}
-				Row(Modifier.padding(top = 20.dp)) {
-					Spacer(Modifier.weight(1f))
-					PillButton("Done", onDismiss, primary = true)
-				}
+
 			}
 		}
 	}
@@ -656,13 +681,39 @@ private fun ThemeCard(theme: LibraryTheme, selected: Boolean, onPick: () -> Unit
 				Text("whip · grail diary", color = theme.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
 				Spacer(Modifier.height(10.dp))
 				Box(Modifier.background(theme.accent, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp)) {
-					Text("Play", color = theme.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-						style = LocalTextStyle.current.copy(shadow = null))
+					Text("Play", color = theme.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
 				}
 			}
 		}
-		Text((if (selected) "✓ " else "") + theme.name, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-			color = if (focused) Accent else Ink, modifier = Modifier.padding(top = 8.dp))
+		Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+			if (selected) {
+				Icon(Lucide.Check, contentDescription = "Chosen", tint = if (focused) Accent else Ink, modifier = Modifier.size(18.dp))
+				Spacer(Modifier.width(6.dp))
+			}
+			Text(theme.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (focused) Accent else Ink)
+		}
 		Text(theme.inspiredBy, fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+	}
+}
+
+/** A dialog's title with a back button before it, as B does with a controller. */
+@Composable
+private fun DialogHeader(title: String, onBack: () -> Unit) {
+	val interaction = remember { MutableInteractionSource() }
+	val focused by interaction.collectIsFocusedAsState()
+	Row(verticalAlignment = Alignment.CenterVertically) {
+		Box(
+			modifier = Modifier
+				.size(HEADER_HEIGHT)
+				.clip(CircleShape)
+				.background(if (focused) TileHigh else Tile, CircleShape)
+				.border(2.dp, if (focused) Accent else Outline, CircleShape)
+				.clickable(interactionSource = interaction, indication = null, onClick = onBack),
+			contentAlignment = Alignment.Center,
+		) {
+			Icon(Lucide.ArrowLeft, contentDescription = "Back", tint = Ink, modifier = Modifier.size(20.dp))
+		}
+		Spacer(Modifier.width(12.dp))
+		Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
 	}
 }

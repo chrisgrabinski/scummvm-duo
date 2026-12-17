@@ -17,7 +17,7 @@ along with our theme files:
  * NotoSans-Regular.ttf
  * NotoSansRunic-Regular.ttf
  * SourceCodeVariable-Roman.ttf
- * geist_regular.ttf, geist_medium.ttf, geist_semibold.ttf, geist_bold.ttf
+ * geist_regular.ttf, geist_medium.ttf, geist_semibold.ttf, geist_bold.ttf, geist_pixel_square.ttf
    (Geist, Copyright 2026 The Geist Project Authors, https://github.com/vercel/geist-font,
    in dists/android/res/font/ for the ScummVM Duo library)
 

@@ -31,8 +31,6 @@ data class LibraryTheme(
 	val muted: Color,
 	/** Section headings, like the sentence line above the verbs. */
 	val heading: Color,
-	/** A hard drop shadow under the text, as DOTT's verbs have; none when transparent. */
-	val shadow: Color = Color.Transparent,
 )
 
 val THEMES = listOf(
@@ -57,13 +55,12 @@ val THEMES = listOf(
 		outline = Color(0xFF2A2116), accent = Color(0xFFD9C79A), onAccent = Color(0xFF2A2116),
 		text = Color(0xFFCDBD94), muted = Color(0xFF9C8C68), heading = Color(0xFF3FB5C8),
 	),
-	// Day of the Tentacle: blue letters with a purple shadow on dark plum
+	// Day of the Tentacle: blue letters on dark plum
 	LibraryTheme(
 		id = "whacky", name = "Whacky", inspiredBy = "Day of the Tentacle",
 		background = Color(0xFF0A0208), surface = Color(0xFF240A1E), surfaceHigh = Color(0xFF3A1032),
 		outline = Color(0xFF3A0C34), accent = Color(0xFF2F6BE8), onAccent = Color(0xFFFFFFFF),
 		text = Color(0xFF4C86FF), muted = Color(0xFF9A3FB0), heading = Color(0xFF2F6BE8),
-		shadow = Color(0xFF7A1E8A),
 	),
 )
 
