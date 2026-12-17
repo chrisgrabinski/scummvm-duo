@@ -121,6 +121,22 @@ object ScummVMIni {
 		tmp.renameTo(f)
 	}
 
+	/** Removes a game from ScummVM's list: its whole section. The game's files stay. */
+	fun removeGame(context: Context, target: String) {
+		val f = file(context)
+		if (!f.exists())
+			return
+		val lines = f.readLines().toMutableList()
+		val header = lines.indexOfFirst { it.trim() == "[$target]" }
+		if (header < 0)
+			return
+		val end = (header + 1 until lines.size).firstOrNull { lines[it].trim().startsWith("[") } ?: lines.size
+		lines.subList(header, end).clear()
+		val tmp = File(f.path + ".new")
+		tmp.writeText(lines.joinToString("\n", postfix = "\n"))
+		tmp.renameTo(f)
+	}
+
 	/** The games, sorted by name; empty when ScummVM has not run yet. */
 	fun readGames(context: Context): List<Game> {
 		val f = file(context)

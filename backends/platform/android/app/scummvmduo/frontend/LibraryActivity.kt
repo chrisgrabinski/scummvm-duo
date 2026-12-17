@@ -199,6 +199,13 @@ class LibraryActivity : ComponentActivity() {
 						SettingsDialog(game, covers = coverBitmaps[game.target],
 							onChange = { key, value -> changeSetting(game, key, value) },
 							onReset = { ScummVMIni.update(this, game.target, GAME_SETTINGS.associate { it.key to null }); games = ScummVMIni.readGames(this) },
+							onRemove = {
+								editing = null
+								ScummVMIni.removeGame(this, game.target)
+								Recent.remove(this, game.target)
+								games = ScummVMIni.readGames(this)
+								recent = Recent.load(this)
+							},
 							onDismiss = { editing = null })
 					}
 					}
@@ -324,6 +331,11 @@ private object Recent {
 	fun load(context: android.content.Context): List<String> =
 		context.getSharedPreferences("library", 0).getString(KEY, "")!!
 			.split('\n').filter { it.isNotEmpty() }
+
+	fun remove(context: android.content.Context, target: String) {
+		val list = load(context).filter { it != target }
+		context.getSharedPreferences("library", 0).edit().putString(KEY, list.joinToString("\n")).apply()
+	}
 
 	fun add(context: android.content.Context, target: String) {
 		val list = (listOf(target) + load(context).filter { it != target }).take(MAX)
@@ -532,13 +544,13 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
 				.background(Tile, shape)
 				.border(if (focused) 4.dp else 0.dp, if (focused) Accent else Color.Transparent, shape)
 				.onPreviewKeyEvent { event ->
-					if (game.supported && event.type == KeyEventType.KeyDown && (event.key == Key.ButtonY || event.key == Key.Menu)) {
+					if (event.type == KeyEventType.KeyDown && (event.key == Key.ButtonY || event.key == Key.Menu)) {
 						onSettings(game)
 						true
 					} else false
 				}
 				.combinedClickable(interactionSource = interaction, indication = null,
-					onLongClick = { if (game.supported) onSettings(game) }) { onPlay(game) },
+					onLongClick = { onSettings(game) }) { onPlay(game) },
 			contentAlignment = Alignment.Center,
 		) {
 			if (cover != null) {
@@ -555,7 +567,8 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
 		Text(game.title, color = (if (focused) Accent else Ink).copy(alpha = if (game.supported) 1f else 0.5f),
 			fontSize = 14.sp, fontWeight = FontWeight.Medium,
 			lineHeight = 18.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-		val subtitle = if (game.supported) game.subtitle else "Not supported yet"
+		val subtitle = if (game.supported) game.subtitle
+			else listOf(game.subtitle, "not supported").filter { it.isNotEmpty() }.joinToString(" · ")
 		if (subtitle.isNotEmpty())
 			Text(subtitle, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
 				modifier = Modifier.padding(top = 2.dp))
@@ -568,7 +581,9 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
  */
 @Composable
 private fun SettingsDialog(game: Game, covers: Bitmap?, onChange: (String, String?) -> Unit,
-		onReset: () -> Unit, onDismiss: () -> Unit) {
+		onReset: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+	// Removing asks once more: the first press turns the button into a confirmation
+	var confirmRemove by remember { mutableStateOf(false) }
 	val first = remember { FocusRequester() }
 	LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 	Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -597,13 +612,23 @@ private fun SettingsDialog(game: Game, covers: Bitmap?, onChange: (String, Strin
 					Text(listOf(game.subtitle, "applies from the next start").filter { it.isNotEmpty() }.joinToString(" · "),
 						fontSize = 13.sp, color = Muted, modifier = Modifier.padding(start = 56.dp, top = 2.dp, bottom = 14.dp))
 					Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
-						GAME_SETTINGS.forEachIndexed { i, setting ->
-							SettingRow(game, setting, onChange, if (i == 0) Modifier.focusRequester(first) else Modifier)
+						if (game.supported) {
+							GAME_SETTINGS.forEachIndexed { i, setting ->
+								SettingRow(game, setting, onChange, if (i == 0) Modifier.focusRequester(first) else Modifier)
+							}
+						} else {
+							Text("Not supported yet: this game needs ScummVM's \"${game.engineId}\" engine, which ScummVM Duo doesn't include yet.",
+								fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
 						}
 					}
-					Row(Modifier.padding(top = 18.dp)) {
+					Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+						PillButton(if (confirmRemove) "Remove it: the files stay" else "Remove from library",
+							{ if (confirmRemove) onRemove() else confirmRemove = true },
+							primary = confirmRemove, icon = Lucide.Trash,
+							modifier = if (game.supported) Modifier else Modifier.focusRequester(first))
 						Spacer(Modifier.weight(1f))
-						PillButton("Reset to defaults", onReset)
+						if (game.supported)
+							PillButton("Reset to defaults", onReset)
 					}
 				}
 			}
