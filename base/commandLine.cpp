@@ -1713,7 +1713,6 @@ static int recAddGames(const Common::FSNode &dir, const Common::String &engineId
 	int count = 0;
 	// ScummVM Duo: which folder is being looked at, for the frontend's log
 	printf("Looking in %s\n", dir.getPath().toString(Common::Path::kNativeSeparator).c_str());
-	fflush(stdout);
 	DetectedGames list = getGameList(dir);
 	for (const auto &v : list) {
 		if ((v.engineId != engineId || v.gameId != gameId)
