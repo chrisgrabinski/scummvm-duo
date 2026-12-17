@@ -88,6 +88,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -148,6 +150,8 @@ class LibraryActivity : ComponentActivity() {
 	private var showSettings by mutableStateOf(false)
 	/** What the last "Add folder" did, shown once back in the library. */
 	private var addResult by mutableStateOf<String?>(null)
+	/** A greyed-out game that was tapped: says why it doesn't start. */
+	private var unsupported by mutableStateOf<Game?>(null)
 	private val coverBitmaps = mutableStateMapOf<String, Bitmap>()
 	private lateinit var covers: Covers
 	private var coverJob: Job? = null
@@ -180,6 +184,11 @@ class LibraryActivity : ComponentActivity() {
 					)
 					addResult?.let { message ->
 						MessageDialog("Add folder", message, onDismiss = { addResult = null })
+					}
+					unsupported?.let { game ->
+						MessageDialog(game.title, "This game runs on ScummVM's \"${game.engineId}\" engine, which ScummVM Duo doesn't include yet. " +
+							"For now it plays LucasArts' SCUMM games. The game stays in your library and starts once the engine is added.",
+							onDismiss = { unsupported = null })
 					}
 					if (showSettings)
 						AppSettingsDialog(theme, onTheme = { theme = it; ThemePreference.save(this, it) },
@@ -261,6 +270,11 @@ class LibraryActivity : ComponentActivity() {
 	}
 
 	private fun play(game: Game) {
+		if (!game.supported) {
+			addResult = null
+			unsupported = game
+			return
+		}
 		Recent.add(this, game.target)
 		startActivity(Intent(this, ScummVMActivity::class.java).setData(Uri.parse("scummvm:" + game.target)))
 	}
@@ -275,10 +289,16 @@ class LibraryActivity : ComponentActivity() {
 		val before = prefs.getStringSet(KEY_BEFORE_ADD, null) ?: return
 		prefs.edit().remove(KEY_BEFORE_ADD).apply()
 		val added = games.filter { it.target !in before }
-		addResult = when {
-			added.isEmpty() -> "No new games found. ScummVM Duo plays LucasArts' SCUMM games for now; other ScummVM games are not recognised yet, and games already in the library are skipped."
-			added.size == 1 -> "Added ${added[0].title}" + (if (added[0].subtitle.isNotEmpty()) " (${added[0].subtitle})" else "") + "."
-			else -> "Added ${added.size} games: " + added.joinToString(", ") { it.title + if (it.subtitle.isNotEmpty()) " (${it.subtitle})" else "" } + "."
+		fun name(g: Game) = g.title + if (g.subtitle.isNotEmpty()) " (${g.subtitle})" else ""
+		val playable = added.filter { it.supported }
+		val later = added.filterNot { it.supported }
+		addResult = buildString {
+			if (added.isEmpty())
+				append("No new games found. Games already in the library are skipped.")
+			else
+				append("Added ${added.size} game${if (added.size == 1) "" else "s"}: " + (playable + later).joinToString(", ") { name(it) } + ".")
+			if (later.isNotEmpty())
+				append("\n\n${later.size} of them need${if (later.size == 1) "s" else ""} a ScummVM engine that ScummVM Duo doesn't include yet. They are greyed out in the library until it does.")
 		}
 	}
 
@@ -512,27 +532,32 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
 				.background(Tile, shape)
 				.border(if (focused) 4.dp else 0.dp, if (focused) Accent else Color.Transparent, shape)
 				.onPreviewKeyEvent { event ->
-					if (event.type == KeyEventType.KeyDown && (event.key == Key.ButtonY || event.key == Key.Menu)) {
+					if (game.supported && event.type == KeyEventType.KeyDown && (event.key == Key.ButtonY || event.key == Key.Menu)) {
 						onSettings(game)
 						true
 					} else false
 				}
 				.combinedClickable(interactionSource = interaction, indication = null,
-					onLongClick = { onSettings(game) }) { onPlay(game) },
+					onLongClick = { if (game.supported) onSettings(game) }) { onPlay(game) },
 			contentAlignment = Alignment.Center,
 		) {
 			if (cover != null) {
+				// Games whose engine the app lacks are shown in grey
 				Image(cover.asImageBitmap(), contentDescription = game.title,
-					contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+					contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+					colorFilter = if (game.supported) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+					alpha = if (game.supported) 1f else 0.45f)
 			} else {
 				Text(game.title, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
 					modifier = Modifier.padding(12.dp))
 			}
 		}
-		Text(game.title, color = if (focused) Accent else Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+		Text(game.title, color = (if (focused) Accent else Ink).copy(alpha = if (game.supported) 1f else 0.5f),
+			fontSize = 14.sp, fontWeight = FontWeight.Medium,
 			lineHeight = 18.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-		if (game.subtitle.isNotEmpty())
-			Text(game.subtitle, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+		val subtitle = if (game.supported) game.subtitle else "Not supported yet"
+		if (subtitle.isNotEmpty())
+			Text(subtitle, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
 				modifier = Modifier.padding(top = 2.dp))
 	}
 }

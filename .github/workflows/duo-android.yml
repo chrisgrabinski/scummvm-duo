@@ -42,7 +42,7 @@ jobs:
         run: |
           mkdir -p build && cd build
           ../configure --host=android-arm64-v8a --enable-release \
-            --disable-all-engines --enable-engine=scumm,scumm-7-8 --disable-detection-full
+            --disable-all-engines --enable-engine=scumm,scumm-7-8 --enable-detection-full
           grep -E '^(USE_|ENABLE_)' config.mk | sort > ../configured-features.txt
           cat ../configured-features.txt
 

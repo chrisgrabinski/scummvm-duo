@@ -17,9 +17,18 @@ data class Game(
 	/** The name without ScummVM's "(variant/platform/language)" suffix. */
 	val title: String get() = description.replace(Regex("""\s*\([^()]*\)\s*$"""), "").ifEmpty { description }
 
+	/**
+	 * Whether this build has the game's engine. ScummVM recognises the games of
+	 * every engine (detection-full), but the app includes only some engines.
+	 */
+	val supported: Boolean get() = engineId in SUPPORTED_ENGINES
+
 	/** What the game runs as, e.g. "DOS · V2" or "FM Towns". */
 	val subtitle: String get() = listOf(platformName(platform), extra).filter { it.isNotEmpty() }.joinToString(" · ")
 }
+
+/** The engines built into the app: keep in step with --enable-engine in .github/workflows/duo-android.yml. */
+val SUPPORTED_ENGINES = setOf("scumm")
 
 /** ScummVM's platform codes (common/platform.cpp) as people know them. */
 fun platformName(code: String): String = when (code.lowercase()) {
