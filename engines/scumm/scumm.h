@@ -1463,6 +1463,7 @@ protected:
 	int _splitArrowW[2] = {0, 0}, _splitArrowH[2] = {0, 0};
 	int _splitArrowVerb[2] = {0, 0};      // Their verb ids
 	bool _splitArrowsFromGame = false;    // Else drawn by us, until the game shows its own
+	bool _splitArrowLit[2] = {false, false}; // Kept as the game shows it when it can scroll, not dimmed
 	void makeSplitArrows();
 	void captureSplitArrows(const SplitInventory &inv);
 

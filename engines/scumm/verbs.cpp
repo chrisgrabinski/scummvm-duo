@@ -850,7 +850,7 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 	uint32 palette = 0;
 	for (int i = 0; i < 768; i++)
 		palette = palette * 31 + _currentPalette[i];
-	Common::String sig = Common::String::format("%d|%d|%u|%u|%u|%d|", ego, _currentRoom, palette, _splitEmptySlot.size(), _splitArrows[1].size(), _splitArrowsFromGame);
+	Common::String sig = Common::String::format("%d|%d|%u|%u|%u|%d|", ego, _currentRoom, palette, _splitEmptySlot.size(), _splitArrows[1].size(), _splitArrowsFromGame * 4 + _splitArrowLit[0] * 2 + _splitArrowLit[1]);
 	for (int i = 0; i < inv->numSlots; i++) {
 		const int slot = getVerbSlot(inv->firstVerb + i, 0);
 		sig += Common::String::format("%d,", slot ? _verbs[slot].imgindex : -1);
@@ -975,6 +975,11 @@ void ScummEngine::captureSplitArrows(const SplitInventory &inv) {
 	if (!vs.Graphics::Surface::getPixels())
 		return;
 	for (int a = 0; a < 2; a++) {
+		// A dimmed arrow is taken only until the game shows it lit
+		const bool lit = _verbs[found[a]].curmode == 1;
+		if (!lit && _splitArrowLit[a])
+			continue;
+		_splitArrowLit[a] = lit;
 		Common::Rect r = _verbs[found[a]].curRect;
 		r.translate(0, -vs.topline);
 		r.clip(Common::Rect(vs.w, vs.h));
