@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +85,7 @@ private const val COVER_ASPECT = 500f / 628f
 class LibraryActivity : ComponentActivity() {
 	private var games by mutableStateOf(emptyList<Game>())
 	private var recent by mutableStateOf(emptyList<String>())
+	private var resumes by mutableStateOf(0)
 	private val coverBitmaps = mutableStateMapOf<String, Bitmap>()
 	private lateinit var covers: Covers
 	private var coverJob: Job? = null
@@ -102,6 +104,7 @@ class LibraryActivity : ComponentActivity() {
 					Library(
 						games = games,
 						recent = recent.mapNotNull { t -> games.find { it.target == t } },
+						resumes = resumes,
 						covers = coverBitmaps,
 						onPlay = ::play,
 						onAddFolder = { pickFolder.launch(null) },
@@ -143,6 +146,7 @@ class LibraryActivity : ComponentActivity() {
 		// ScummVM may have added games, or the user changed them in its own launcher
 		games = ScummVMIni.readGames(this)
 		recent = Recent.load(this)
+		resumes++
 		loadCovers()
 	}
 
@@ -204,6 +208,7 @@ private object Recent {
 private fun Library(
 	games: List<Game>,
 	recent: List<Game>,
+	resumes: Int,
 	covers: Map<String, Bitmap>,
 	onPlay: (Game) -> Unit,
 	onAddFolder: () -> Unit,
@@ -212,9 +217,12 @@ private fun Library(
 	var query by remember { mutableStateOf("") }
 	val shown = if (query.isBlank()) games else games.filter { it.description.contains(query.trim(), ignoreCase = true) }
 	val firstTile = remember { FocusRequester() }
+	// Back from a game, the library starts at the top again, with the recent games
+	val gridState = remember(resumes) { LazyGridState() }
+	val showRecent = query.isBlank() && recent.isNotEmpty()
 
 	// The first game has the focus, so the D-pad works without touching the screen
-	LaunchedEffect(games.isNotEmpty()) {
+	LaunchedEffect(resumes, games.isNotEmpty()) {
 		if (games.isNotEmpty())
 			runCatching { firstTile.requestFocus() }
 	}
@@ -244,21 +252,23 @@ private fun Library(
 			return@Column
 		}
 		LazyVerticalGrid(
-			columns = GridCells.Adaptive(170.dp),
+			state = gridState,
+			columns = GridCells.Fixed(COLUMNS),
 			contentPadding = PaddingValues(bottom = 24.dp),
-			horizontalArrangement = Arrangement.spacedBy(16.dp),
-			verticalArrangement = Arrangement.spacedBy(16.dp),
+			horizontalArrangement = Arrangement.spacedBy(14.dp),
+			verticalArrangement = Arrangement.spacedBy(14.dp),
 		) {
 			// The last games played, then all of them
-			if (query.isBlank() && recent.isNotEmpty()) {
+			if (showRecent) {
 				item(span = { GridItemSpan(maxLineSpan) }) { Heading("Recently played") }
-				items(recent.take(maxRecentInRow), key = { "recent:" + it.target }) { game ->
-					GameTile(game, covers[game.target], onPlay)
+				items(recent.take(COLUMNS), key = { "recent:" + it.target }) { game ->
+					GameTile(game, covers[game.target], onPlay,
+						if (game == recent.first()) Modifier.focusRequester(firstTile) else Modifier)
 				}
 				item(span = { GridItemSpan(maxLineSpan) }) { Heading("All games") }
 			}
 			items(shown, key = { it.target }) { game ->
-				val first = game == shown.first()
+				val first = !showRecent && game == shown.first()
 				GameTile(game, covers[game.target], onPlay,
 					if (first) Modifier.focusRequester(firstTile) else Modifier)
 			}
@@ -266,8 +276,8 @@ private fun Library(
 	}
 }
 
-/** One row of recent games fits next to each other on the Duo's top screen. */
-private const val maxRecentInRow = 5
+/** Tiles in a row: the recent games are one row of them. */
+private const val COLUMNS = 6
 
 @Composable
 private fun Heading(text: String) {
@@ -299,7 +309,7 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, modifie
 					modifier = Modifier.padding(10.dp))
 			}
 		}
-		Text(game.description, color = if (focused) Accent else Color.White, fontSize = 13.sp,
-			maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+		Text(game.description, color = if (focused) Accent else Color.White, fontSize = 12.sp,
+			maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
 	}
 }
