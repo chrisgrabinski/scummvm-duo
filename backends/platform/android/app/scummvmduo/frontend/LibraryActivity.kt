@@ -1,13 +1,16 @@
 package app.scummvmduo.frontend
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,42 +25,68 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.scummvm.scummvm.SAFFSTree
 import org.scummvm.scummvm.ScummVMActivity
 
 private val Purple = Color(0xFF2B2140)
+private val Tile = Color(0xFF3D3058)
 private val Accent = Color(0xFFFFB648)
 
+/** The box covers are about 4:5. */
+private const val COVER_ASPECT = 500f / 628f
+
 /**
- * The library: the games ScummVM knows, started with a tap or the A button.
- * Adding a folder has ScummVM's own detection look through it.
+ * The library: the games ScummVM knows, with their covers, started with a tap
+ * or the A button. Adding a folder has ScummVM's own detection look through it.
  */
 class LibraryActivity : ComponentActivity() {
 	private var games by mutableStateOf(emptyList<Game>())
+	private var recent by mutableStateOf(emptyList<String>())
+	private val coverBitmaps = mutableStateMapOf<String, Bitmap>()
+	private lateinit var covers: Covers
+	private var coverJob: Job? = null
 
 	private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
 		if (uri != null)
@@ -66,11 +95,14 @@ class LibraryActivity : ComponentActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		covers = Covers(this)
 		setContent {
 			MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Purple, surface = Purple)) {
 				Surface(modifier = Modifier.fillMaxSize(), color = Purple) {
 					Library(
 						games = games,
+						recent = recent.mapNotNull { t -> games.find { it.target == t } },
+						covers = coverBitmaps,
 						onPlay = ::play,
 						onAddFolder = { pickFolder.launch(null) },
 						onAdvanced = ::openScummVM,
@@ -94,14 +126,48 @@ class LibraryActivity : ComponentActivity() {
 		}
 	}
 
+	// A controller's A confirms and B goes back, as on the handhelds' own launchers
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		val mapped = when (event.keyCode) {
+			KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER
+			KeyEvent.KEYCODE_BUTTON_B -> KeyEvent.KEYCODE_BACK
+			else -> return super.dispatchKeyEvent(event)
+		}
+		return super.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, mapped,
+			event.repeatCount, event.metaState, event.deviceId, event.scanCode, event.flags, event.source))
+	}
+
 	override fun onResume() {
 		super.onResume()
 		hideSystemBars()
 		// ScummVM may have added games, or the user changed them in its own launcher
 		games = ScummVMIni.readGames(this)
+		recent = Recent.load(this)
+		loadCovers()
+	}
+
+	// Shows the covers on the device, then fetches the missing ones one at a time
+	private fun loadCovers() {
+		coverJob?.cancel()
+		val list = games
+		coverJob = lifecycleScope.launch {
+			for (game in list) {
+				if (!coverBitmaps.containsKey(game.target))
+					withContext(Dispatchers.IO) { covers.load(game) }?.let { coverBitmaps[game.target] = it }
+			}
+			if (!covers.enabled)
+				return@launch
+			for (game in list) {
+				if (coverBitmaps.containsKey(game.target) || !covers.missing(game))
+					continue
+				if (covers.fetch(game))
+					withContext(Dispatchers.IO) { covers.load(game) }?.let { coverBitmaps[game.target] = it }
+			}
+		}
 	}
 
 	private fun play(game: Game) {
+		Recent.add(this, game.target)
 		startActivity(Intent(this, ScummVMActivity::class.java).setData(Uri.parse("scummvm:" + game.target)))
 	}
 
@@ -119,49 +185,121 @@ class LibraryActivity : ComponentActivity() {
 	}
 }
 
+/** The games played last, newest first. */
+private object Recent {
+	private const val KEY = "recent"
+	private const val MAX = 10
+
+	fun load(context: android.content.Context): List<String> =
+		context.getSharedPreferences("library", 0).getString(KEY, "")!!
+			.split('\n').filter { it.isNotEmpty() }
+
+	fun add(context: android.content.Context, target: String) {
+		val list = (listOf(target) + load(context).filter { it != target }).take(MAX)
+		context.getSharedPreferences("library", 0).edit().putString(KEY, list.joinToString("\n")).apply()
+	}
+}
+
 @Composable
-private fun Library(games: List<Game>, onPlay: (Game) -> Unit, onAddFolder: () -> Unit, onAdvanced: () -> Unit) {
-	Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+private fun Library(
+	games: List<Game>,
+	recent: List<Game>,
+	covers: Map<String, Bitmap>,
+	onPlay: (Game) -> Unit,
+	onAddFolder: () -> Unit,
+	onAdvanced: () -> Unit,
+) {
+	var query by remember { mutableStateOf("") }
+	val shown = if (query.isBlank()) games else games.filter { it.description.contains(query.trim(), ignoreCase = true) }
+	val firstTile = remember { FocusRequester() }
+
+	// The first game has the focus, so the D-pad works without touching the screen
+	LaunchedEffect(games.isNotEmpty()) {
+		if (games.isNotEmpty())
+			runCatching { firstTile.requestFocus() }
+	}
+
+	Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			Text("ScummVM Duo", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
-			Spacer(Modifier.weight(1f))
+			Spacer(Modifier.width(24.dp))
+			OutlinedTextField(
+				value = query,
+				onValueChange = { query = it },
+				placeholder = { Text("Search") },
+				singleLine = true,
+				keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+				modifier = Modifier.weight(1f),
+			)
+			Spacer(Modifier.width(24.dp))
 			Button(onClick = onAddFolder) { Text("Add folder") }
 			Spacer(Modifier.width(12.dp))
 			OutlinedButton(onClick = onAdvanced) { Text("Advanced") }
 		}
-		Spacer(Modifier.padding(8.dp))
+		Spacer(Modifier.height(16.dp))
 		if (games.isEmpty()) {
 			Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 				Text("No games yet. Add the folder your games are in.", color = Color.White, fontSize = 18.sp)
 			}
-		} else {
-			LazyVerticalGrid(
-				columns = GridCells.Adaptive(220.dp),
-				contentPadding = PaddingValues(vertical = 8.dp),
-				horizontalArrangement = Arrangement.spacedBy(16.dp),
-				verticalArrangement = Arrangement.spacedBy(16.dp),
-			) {
-				items(games, key = { it.target }) { game -> GameTile(game, onPlay) }
+			return@Column
+		}
+		LazyVerticalGrid(
+			columns = GridCells.Adaptive(170.dp),
+			contentPadding = PaddingValues(bottom = 24.dp),
+			horizontalArrangement = Arrangement.spacedBy(16.dp),
+			verticalArrangement = Arrangement.spacedBy(16.dp),
+		) {
+			// The last games played, then all of them
+			if (query.isBlank() && recent.isNotEmpty()) {
+				item(span = { GridItemSpan(maxLineSpan) }) { Heading("Recently played") }
+				items(recent.take(maxRecentInRow), key = { "recent:" + it.target }) { game ->
+					GameTile(game, covers[game.target], onPlay)
+				}
+				item(span = { GridItemSpan(maxLineSpan) }) { Heading("All games") }
+			}
+			items(shown, key = { it.target }) { game ->
+				val first = game == shown.first()
+				GameTile(game, covers[game.target], onPlay,
+					if (first) Modifier.focusRequester(firstTile) else Modifier)
 			}
 		}
 	}
 }
 
+/** One row of recent games fits next to each other on the Duo's top screen. */
+private const val maxRecentInRow = 5
+
 @Composable
-private fun GameTile(game: Game, onPlay: (Game) -> Unit) {
+private fun Heading(text: String) {
+	Text(text, color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+		modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, modifier: Modifier = Modifier) {
 	val interaction = remember { MutableInteractionSource() }
 	val focused by interaction.collectIsFocusedAsState()
-	val shape = RoundedCornerShape(12.dp)
-	Box(
-		modifier = Modifier
-			.fillMaxWidth()
-			.aspectRatio(4f / 3f)
-			.background(Color(0xFF3D3058), shape)
-			.border(if (focused) 3.dp else 0.dp, if (focused) Accent else Color.Transparent, shape)
-			.clickable(interactionSource = interaction, indication = null) { onPlay(game) }
-			.padding(12.dp),
-		contentAlignment = Alignment.Center,
-	) {
-		Text(game.description, color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center)
+	val shape = RoundedCornerShape(10.dp)
+	Column(modifier = modifier) {
+		Box(
+			modifier = Modifier
+				.fillMaxWidth()
+				.aspectRatio(COVER_ASPECT)
+				.clip(shape)
+				.background(Tile, shape)
+				.border(if (focused) 4.dp else 0.dp, if (focused) Accent else Color.Transparent, shape)
+				.clickable(interactionSource = interaction, indication = null) { onPlay(game) },
+			contentAlignment = Alignment.Center,
+		) {
+			if (cover != null) {
+				Image(cover.asImageBitmap(), contentDescription = game.description,
+					contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+			} else {
+				Text(game.description, color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center,
+					modifier = Modifier.padding(10.dp))
+			}
+		}
+		Text(game.description, color = if (focused) Accent else Color.White, fontSize = 13.sp,
+			maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
 	}
 }
