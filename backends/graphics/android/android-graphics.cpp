@@ -39,6 +39,7 @@
 #include "backends/platform/android/android.h"
 #include "backends/platform/android/jni-android.h"
 #include "backends/graphics/android/android-graphics.h"
+#include <android/log.h>
 #include "backends/graphics/android/lower-display.h"
 #include "backends/graphics/opengl/pipelines/pipeline.h"
 #include "backends/graphics/opengl/texture.h"
@@ -373,22 +374,27 @@ void AndroidGraphicsManager::touchControlNotifyChanged() {
 }
 
 int AndroidGraphicsManager::filterItemGridEvent(Common::Event &event) {
-	const bool grid = isSplitScreenInGame() && _splitScreenPanel && _splitLayout.itemGridScrollable();
+	const bool grid = isSplitScreenInGame() && _splitScreenPanel && _splitLayout.itemGridScrollable() && !_overlayVisible;
+	const Common::Point p = event.mouse;
+	if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP)
+		__android_log_print(ANDROID_LOG_INFO, "ScummVMDuo", "grid %s at %d,%d: grid %d, in %d, pressed %d, dragging %d",
+		                    event.type == Common::EVENT_LBUTTONDOWN ? "down" : "up", p.x, p.y, grid,
+		                    grid && _splitLayout.itemGridArea().contains(p), _gridPressed, _gridDragging);
 	if (!grid) {
 		_gridPressed = false;
 		return -1;
 	}
 
-	// Moves of more than this (in window pixels) scroll rather than tap
-	const int kDragThreshold = 40;
-	const Common::Point p = event.mouse;
+	// Moves of more than a third of a cell (in window pixels) scroll rather than tap
+	const int threshold = MAX(_splitLayout.itemCellHeight() / 3, 40);
 
 	switch (event.type) {
 	case Common::EVENT_LBUTTONDOWN:
-		if (!_splitLayout.itemGridArea().contains(p))
-			return -1;
-		_gridPressed = true;
+		// Every press starts afresh, so a press whose release went missing cannot turn later taps into swipes
+		_gridPressed = _splitLayout.itemGridArea().contains(p);
 		_gridDragging = false;
+		if (!_gridPressed)
+			return -1;
 		_gridPressPoint = p;
 		_gridPressScroll = _splitLayout.itemScroll();
 		setMousePosition(p.x, p.y);
@@ -398,7 +404,7 @@ int AndroidGraphicsManager::filterItemGridEvent(Common::Event &event) {
 		if (!_gridPressed)
 			return -1;
 		const int dy = p.y - _gridPressPoint.y;
-		if (!_gridDragging && ABS(dy) > kDragThreshold)
+		if (!_gridDragging && (ABS(dy) > threshold || ABS(p.x - _gridPressPoint.x) > threshold))
 			_gridDragging = true;
 		if (_gridDragging) {
 			_splitLayout.setItemScroll(_gridPressScroll - dy);
@@ -417,7 +423,9 @@ int AndroidGraphicsManager::filterItemGridEvent(Common::Event &event) {
 			return 2;
 		// A tap: the engine reacts to the press, so send that now
 		Common::Point inImage;
-		if (!_splitLayout.windowToLowerImage(_gridPressPoint.x, _gridPressPoint.y, inImage))
+		const bool hit = _splitLayout.windowToLowerImage(_gridPressPoint.x, _gridPressPoint.y, inImage);
+		__android_log_print(ANDROID_LOG_INFO, "ScummVMDuo", "grid tap: hit %d, image %d,%d", hit, inImage.x, inImage.y);
+		if (!hit)
 			return 2;
 		event.type = Common::EVENT_LOWER_SCREEN_TOUCH;
 		event.customType = 0;

@@ -58,6 +58,8 @@ public:
 	/** Where the item grid is in the window (empty if there is none). */
 	const Common::Rect &itemGridArea() const { return _itemGridArea; }
 	int itemScroll() const { return _itemScroll; }
+	/** The height of a cell of the item grid in the window. */
+	int itemCellHeight() const { return _itemCellHeight; }
 	/** Scrolls the item grid by this many window pixels; takes effect at the next compute(). */
 	void setItemScroll(int pixels) { _itemScroll = pixels; }
 
@@ -488,6 +490,7 @@ private:
 		const int rows = MAX(MAX(itemRows, areaRows), 1);
 
 		_itemGridArea = area;
+		_itemCellHeight = (int)cellH;
 		_itemScrollMax = MAX<int>(0, (int)(itemRows * cellH) - area.height());
 		_itemScroll = CLIP<int>(_itemScroll, 0, _itemScrollMax);
 
@@ -617,6 +620,7 @@ private:
 	Common::Rect _itemGridArea;
 	int _itemScroll = 0;
 	int _itemScrollMax = 0;
+	int _itemCellHeight = 0;
 };
 
 #endif
