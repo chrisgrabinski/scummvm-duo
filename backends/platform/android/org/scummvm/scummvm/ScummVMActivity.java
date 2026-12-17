@@ -135,6 +135,8 @@ public class ScummVMActivity extends Activity {
 		try {
 			final java.io.File dir = getExternalFilesDir(null);
 			if (adding && dir != null)
+				new java.io.File(dir, "add-folder.log").delete(); // not the last scan's progress
+			if (adding && dir != null)
 				android.system.Os.setenv("SCUMMVMDUO_STDOUT", new java.io.File(dir, "add-folder.log").getPath(), true);
 			else
 				android.system.Os.unsetenv("SCUMMVMDUO_STDOUT");
@@ -144,27 +146,117 @@ public class ScummVMActivity extends Activity {
 		if (!adding)
 			return;
 		final float dp = getResources().getDisplayMetrics().density;
+		android.graphics.Typeface geist = null, geistMedium = null;
+		try {
+			geist = getResources().getFont(R.font.geist_regular);
+			geistMedium = getResources().getFont(R.font.geist_medium);
+		} catch (android.content.res.Resources.NotFoundException ignored) {
+		}
 		final android.widget.LinearLayout box = new android.widget.LinearLayout(this);
 		box.setOrientation(android.widget.LinearLayout.VERTICAL);
 		box.setGravity(Gravity.CENTER);
 		box.setBackgroundColor(0xFF221A33);
 		box.setClickable(true);
-		final android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
-		spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xFFFFB648));
-		box.addView(spinner, new android.widget.LinearLayout.LayoutParams((int)(48 * dp), (int)(48 * dp)));
+		box.setPadding((int)(160 * dp), 0, (int)(160 * dp), 0);
+
 		final android.widget.TextView title = new android.widget.TextView(this);
 		title.setText("Looking for games\u2026");
 		title.setTextColor(0xFFFFFFFF);
-		title.setTextSize(22);
-		title.setPadding(0, (int)(20 * dp), 0, (int)(6 * dp));
+		title.setTextSize(24);
+		title.setTypeface(geistMedium);
 		box.addView(title);
-		final android.widget.TextView hint = new android.widget.TextView(this);
-		hint.setText("ScummVM is checking every folder inside the one you picked. Large folders take a minute.");
-		hint.setTextColor(0x99FFFFFF);
-		hint.setTextSize(15);
-		box.addView(hint);
+
+		final android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+		bar.setIndeterminate(true);
+		bar.setMax(1000);
+		bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFFFFB648));
+		bar.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xFFFFB648));
+		bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF43375E));
+		final android.widget.LinearLayout.LayoutParams barParams =
+			new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int)(8 * dp));
+		barParams.topMargin = (int)(24 * dp);
+		barParams.bottomMargin = (int)(16 * dp);
+		box.addView(bar, barParams);
+
+		final android.widget.TextView where = new android.widget.TextView(this);
+		where.setTextColor(0xCCFFFFFF);
+		where.setTextSize(15);
+		where.setTypeface(geist);
+		where.setSingleLine(true);
+		where.setEllipsize(android.text.TextUtils.TruncateAt.START);
+		where.setGravity(Gravity.CENTER);
+		box.addView(where, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+		final android.widget.TextView found = new android.widget.TextView(this);
+		found.setTextColor(0xFFFFB648);
+		found.setTextSize(15);
+		found.setTypeface(geistMedium);
+		found.setPadding(0, (int)(6 * dp), 0, 0);
+		box.addView(found);
+
 		addContentView(box, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		_addingOverlay = box;
+
+		// Follows ScummVM's add-folder log: the folder it looks at, how many of the
+		// picked folder's subfolders are done, and the games found so far
+		final java.io.File log = new java.io.File(getExternalFilesDir(null), "add-folder.log");
+		final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+		handler.post(new Runnable() {
+			@Override
+			public void run() {
+				if (_addingOverlay != box)
+					return;
+				updateAddingProgress(log, bar, where, found);
+				handler.postDelayed(this, 250);
+			}
+		});
+	}
+
+	private static void updateAddingProgress(java.io.File log, android.widget.ProgressBar bar,
+			android.widget.TextView where, android.widget.TextView found) {
+		final java.util.List<String> lines;
+		try {
+			lines = java.nio.file.Files.readAllLines(log.toPath());
+		} catch (java.io.IOException | RuntimeException e) {
+			return;
+		}
+		String root = null, current = null;
+		int total = -1, games = 0;
+		final java.util.LinkedHashSet<String> topSeen = new java.util.LinkedHashSet<>();
+		for (String line : lines) {
+			if (line.startsWith("Looking in ")) {
+				final String path = line.substring(11);
+				if (root == null) {
+					root = path;
+				} else if (path.startsWith(root + "/")) {
+					final String rel = path.substring(root.length() + 1);
+					final int slash = rel.indexOf('/');
+					topSeen.add(slash < 0 ? rel : rel.substring(0, slash));
+				}
+				current = path;
+			} else if (line.startsWith("Subfolders: ") && total < 0) {
+				try {
+					total = Integer.parseInt(line.substring(12).trim());
+				} catch (NumberFormatException ignored) {
+				}
+			} else if (line.startsWith("Game Added")) {
+				games++;
+			}
+		}
+		if (root == null)
+			return;
+		if (total > 0) {
+			bar.setIndeterminate(false);
+			// The folder being looked at counts as half done
+			bar.setProgress((int)(1000 * Math.max(0, topSeen.size() - 0.5) / total));
+		}
+		String shown = Uri.decode(current.equals(root) ? root : current.substring(root.length() + 1));
+		if (current.equals(root)) {
+			final int colon = shown.lastIndexOf(':');
+			shown = shown.substring(colon + 1);
+		}
+		where.setText(total > 0 ? "Folder " + Math.max(1, topSeen.size()) + " of " + total + "  \u00b7  " + shown : shown);
+		found.setText(games == 0 ? "" : games + (games == 1 ? " new game found" : " new games found"));
 	}
 
 	/* Establish whether the hover events are available */

@@ -1746,6 +1746,8 @@ static int recAddGames(const Common::FSNode &dir, const Common::String &engineId
 	if (recursive && list.empty()) {
 		Common::FSList files;
 		if (dir.getChildren(files, Common::FSNode::kListDirectoriesOnly)) {
+			// ScummVM Duo: lets the frontend show how far the scan is
+			printf("Subfolders: %d\n", (int)files.size());
 			for (const auto &file : files) {
 				count += recAddGames(file, engineId, gameId, recursive);
 			}
