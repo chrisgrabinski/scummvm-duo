@@ -4,7 +4,11 @@ package app.scummvmduo.frontend
 data class Choice(val label: String, val value: String?)
 
 /** A per-game setting: a key in the game's scummvm.ini section. */
-data class Setting(val key: String, val label: String, val choices: List<Choice>) {
+data class Setting(val key: String, val label: String, val choices: List<Choice>,
+		/** The engines it applies to; null for all. */
+		val engines: Set<String>? = null) {
+	fun appliesTo(game: Game) = engines == null || game.engineId in engines
+
 	/** The choice the game has now; an unknown value shows as the first, the default. */
 	fun current(game: Game): Choice {
 		val value = game.settings[key]
@@ -31,7 +35,7 @@ val GAME_SETTINGS = listOf(
 	Setting("dual_screen", "Bottom screen", listOf(
 		Choice("Verbs and inventory", null),
 		Choice("Off: whole game on top", "false"),
-	)),
+	), engines = setOf("scumm")), // only SCUMM games have the two-screen layout so far
 	Setting("music_driver", "Music", listOf(
 		Choice("Default", null),
 		Choice("AdLib", "adlib"),

@@ -52,6 +52,8 @@ android {
         // ScummVM Duo: the NeoAssets developer application for the library's covers,
         // from the environment of the build (GitHub secrets), never from the repository
         buildConfigField "String", "NEOASSETS_CLIENT_ID", "\"${System.getenv('NEOASSETS_CLIENT_ID') ?: ''}\""
+        // The engines this build has (comma-separated ids from configure); empty means all
+        buildConfigField "String", "ENGINES", "\"${System.getenv('SCUMMVMDUO_ENGINES') ?: ''}\""
         buildConfigField "String", "NEOASSETS_CLIENT_SECRET", "\"${System.getenv('NEOASSETS_CLIENT_SECRET') ?: ''}\""
         versionCode 100
         // ScummVM Duo: own version, independent of ScummVM's scheme below.

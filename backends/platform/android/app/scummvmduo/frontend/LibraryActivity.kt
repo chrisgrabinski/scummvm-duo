@@ -194,7 +194,7 @@ class LibraryActivity : ComponentActivity() {
 					}
 					unsupported?.let { game ->
 						MessageDialog(game.title, "This game runs on ScummVM's \"${game.engineId}\" engine, which ScummVM Duo doesn't include yet. " +
-							"For now it plays LucasArts' SCUMM games. The game stays in your library and starts once the engine is added.",
+							"It may be one of ScummVM's unstable engines, which ScummVM leaves out of its Android builds. The game stays in your library.",
 							onDismiss = { unsupported = null })
 					}
 					if (showSettings)
@@ -720,7 +720,7 @@ private fun SettingsDialog(game: Game, covers: Bitmap?, onChange: (String, Strin
 						fontSize = 13.sp, color = Muted, modifier = Modifier.padding(start = 56.dp, top = 2.dp, bottom = 14.dp))
 					Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
 						if (game.supported) {
-							GAME_SETTINGS.forEachIndexed { i, setting ->
+							GAME_SETTINGS.filter { it.appliesTo(game) }.forEachIndexed { i, setting ->
 								SettingRow(game, setting, onChange, if (i == 0) Modifier.focusRequester(first) else Modifier)
 							}
 						} else {

@@ -21,14 +21,18 @@ data class Game(
 	 * Whether this build has the game's engine. ScummVM recognises the games of
 	 * every engine (detection-full), but the app includes only some engines.
 	 */
-	val supported: Boolean get() = engineId in SUPPORTED_ENGINES
+	val supported: Boolean get() = SUPPORTED_ENGINES?.contains(engineId) ?: true
 
 	/** What the game runs as, e.g. "DOS · V2" or "FM Towns". */
 	val subtitle: String get() = listOf(platformName(platform), extra).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
-/** The engines built into the app: keep in step with --enable-engine in .github/workflows/duo-android.yml. */
-val SUPPORTED_ENGINES = setOf("scumm")
+/**
+ * The engines built into the app, as configure reported them in CI. A build
+ * without the list (a local one) treats every engine as built in.
+ */
+val SUPPORTED_ENGINES: Set<String>? =
+	org.scummvm.scummvm.BuildConfig.ENGINES.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet().ifEmpty { null }
 
 /** ScummVM's platform codes (common/platform.cpp) as people know them. */
 fun platformName(code: String): String = when (code.lowercase()) {
