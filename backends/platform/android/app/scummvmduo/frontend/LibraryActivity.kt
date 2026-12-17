@@ -146,6 +146,8 @@ class LibraryActivity : ComponentActivity() {
 	private var editing by mutableStateOf<String?>(null)
 	private var theme by mutableStateOf(THEMES.first())
 	private var showSettings by mutableStateOf(false)
+	/** What the last "Add folder" did, shown once back in the library. */
+	private var addResult by mutableStateOf<String?>(null)
 	private val coverBitmaps = mutableStateMapOf<String, Bitmap>()
 	private lateinit var covers: Covers
 	private var coverJob: Job? = null
@@ -176,6 +178,9 @@ class LibraryActivity : ComponentActivity() {
 						onSettings = { editing = it.target },
 						onAppSettings = { showSettings = true },
 					)
+					addResult?.let { message ->
+						MessageDialog("Add folder", message, onDismiss = { addResult = null })
+					}
 					if (showSettings)
 						AppSettingsDialog(theme, onTheme = { theme = it; ThemePreference.save(this, it) },
 							onAddFolder = { showSettings = false; pickFolder.launch(null) },
@@ -225,6 +230,7 @@ class LibraryActivity : ComponentActivity() {
 		// ScummVM may have added games, or the user changed them in its own launcher
 		games = ScummVMIni.readGames(this)
 		recent = Recent.load(this)
+		reportAddedGames()
 		resumes++
 		loadCovers()
 	}
@@ -263,7 +269,22 @@ class LibraryActivity : ComponentActivity() {
 		startActivity(Intent(this, ScummVMActivity::class.java))
 	}
 
+	// Compares the games with those before "Add folder"; ScummVM itself says nothing
+	private fun reportAddedGames() {
+		val prefs = getSharedPreferences("library", 0)
+		val before = prefs.getStringSet(KEY_BEFORE_ADD, null) ?: return
+		prefs.edit().remove(KEY_BEFORE_ADD).apply()
+		val added = games.filter { it.target !in before }
+		addResult = when {
+			added.isEmpty() -> "No new games found. ScummVM Duo plays LucasArts' SCUMM games for now; other ScummVM games are not recognised yet, and games already in the library are skipped."
+			added.size == 1 -> "Added ${added[0].title}" + (if (added[0].subtitle.isNotEmpty()) " (${added[0].subtitle})" else "") + "."
+			else -> "Added ${added.size} games: " + added.joinToString(", ") { it.title + if (it.subtitle.isNotEmpty()) " (${it.subtitle})" else "" } + "."
+		}
+	}
+
 	private fun addFolder(uri: Uri) {
+		getSharedPreferences("library", 0).edit()
+			.putStringSet(KEY_BEFORE_ADD, games.map { it.target }.toSet()).apply()
 		// Kept across restarts; ScummVM sees the folder as /saf/<tree id>
 		contentResolver.takePersistableUriPermission(uri,
 			Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -272,6 +293,8 @@ class LibraryActivity : ComponentActivity() {
 			.putExtra(ScummVMActivity.EXTRA_ARGS, arrayOf("--add", "--recursive", "--path=/saf/$treeId")))
 	}
 }
+
+private const val KEY_BEFORE_ADD = "before_add"
 
 /** The games played last, newest first. */
 private object Recent {
@@ -715,5 +738,37 @@ private fun DialogHeader(title: String, onBack: () -> Unit) {
 		}
 		Spacer(Modifier.width(12.dp))
 		Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+	}
+}
+
+/** A short message with an OK button, in the library's style. */
+@Composable
+private fun MessageDialog(title: String, message: String, onDismiss: () -> Unit) {
+	val ok = remember { FocusRequester() }
+	LaunchedEffect(Unit) { runCatching { ok.requestFocus() } }
+	Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+		Column(
+			modifier = Modifier
+				.width(640.dp)
+				.clip(RoundedCornerShape(18.dp))
+				.background(Purple)
+				.border(1.dp, TileHigh, RoundedCornerShape(18.dp))
+				.onPreviewKeyEvent { event ->
+					if (event.type == KeyEventType.KeyDown && event.key == Key.ButtonB) {
+						onDismiss()
+						true
+					} else false
+				}
+				.padding(24.dp),
+		) {
+			ProvideTextStyle(LocalLibraryTheme.current.textStyle(MaterialTheme.typography.bodyMedium)) {
+				Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+				Text(message, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 10.dp, bottom = 20.dp))
+				Row {
+					Spacer(Modifier.weight(1f))
+					PillButton("OK", onDismiss, primary = true, modifier = Modifier.focusRequester(ok))
+				}
+			}
+		}
 	}
 }

@@ -121,6 +121,42 @@ public class ScummVMActivity extends Activity {
 		return new String[]{ "ScummVM", data.getSchemeSpecificPart() };
 	}
 
+	// ScummVM Duo: shown over the black game screen while ScummVM looks through a folder for games
+	private View _addingOverlay;
+
+	private void updateAddingOverlay(Intent intent) {
+		final String[] extra = intent.getStringArrayExtra(EXTRA_ARGS);
+		final boolean adding = extra != null && java.util.Arrays.asList(extra).contains("--add");
+		if (_addingOverlay != null) {
+			((ViewGroup)_addingOverlay.getParent()).removeView(_addingOverlay);
+			_addingOverlay = null;
+		}
+		if (!adding)
+			return;
+		final float dp = getResources().getDisplayMetrics().density;
+		final android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+		box.setOrientation(android.widget.LinearLayout.VERTICAL);
+		box.setGravity(Gravity.CENTER);
+		box.setBackgroundColor(0xFF221A33);
+		box.setClickable(true);
+		final android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
+		spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xFFFFB648));
+		box.addView(spinner, new android.widget.LinearLayout.LayoutParams((int)(48 * dp), (int)(48 * dp)));
+		final android.widget.TextView title = new android.widget.TextView(this);
+		title.setText("Looking for games\u2026");
+		title.setTextColor(0xFFFFFFFF);
+		title.setTextSize(22);
+		title.setPadding(0, (int)(20 * dp), 0, (int)(6 * dp));
+		box.addView(title);
+		final android.widget.TextView hint = new android.widget.TextView(this);
+		hint.setText("ScummVM is checking every folder inside the one you picked. Large folders take a minute.");
+		hint.setTextColor(0x99FFFFFF);
+		hint.setTextSize(15);
+		box.addView(hint);
+		addContentView(box, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		_addingOverlay = box;
+	}
+
 	/* Establish whether the hover events are available */
 	private static boolean _hoverAvailable;
 
@@ -1249,6 +1285,7 @@ public class ScummVMActivity extends Activity {
 
 		// Start ScummVM
 		_scummvm.setArgs(argsFor(getIntent()));
+		updateAddingOverlay(getIntent());
 
 		Log.d(ScummVM.LOG_TAG, "Hover available: " + _hoverAvailable);
 		MouseHelper mouseHelper = null;
@@ -1357,6 +1394,7 @@ public class ScummVMActivity extends Activity {
 		_finishing = false;
 
 		_scummvm.setArgs(argsFor(intent));
+		updateAddingOverlay(intent);
 
 		_scummvm_thread = new Thread(_scummvm, "ScummVM");
 		_scummvm_thread.start();
