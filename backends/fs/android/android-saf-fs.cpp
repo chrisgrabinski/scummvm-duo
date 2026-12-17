@@ -507,9 +507,19 @@ bool AndroidSAFFilesystemNode::getChildren(AbstractFSList &myList, ListMode mode
 	for (jsize i = 0; i < size; ++i) {
 		jobject node = env->GetObjectArrayElement(array, i);
 
-		myList.push_back(new AndroidSAFFilesystemNode(_safTree, node));
-
+		AndroidSAFFilesystemNode *child = new AndroidSAFFilesystemNode(_safTree, node);
 		env->DeleteLocalRef(node);
+
+		// Honour the list mode and hidden flag like the other file systems do:
+		// without this, a recursive scan (--add --recursive) took every file
+		// for a directory and tried to list it
+		const bool wanted = (mode == Common::FSNode::kListAll ||
+		                     (mode == Common::FSNode::kListDirectoriesOnly) == child->isDirectory()) &&
+		                    (hidden || !child->getName().hasPrefix("."));
+		if (wanted)
+			myList.push_back(child);
+		else
+			delete child;
 	}
 	env->DeleteLocalRef(array);
 
