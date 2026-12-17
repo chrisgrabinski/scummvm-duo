@@ -187,6 +187,30 @@ public:
 		}
 	}
 
+	/**
+	 * ScummVM Duo: a second display below the window (the lower screen of a
+	 * dual-screen handheld), width x height pixels, or 0 x 0 for none. While
+	 * the game screen is split, its lower area is laid out below the window,
+	 * in window coordinates scaled to the window width (see
+	 * lowerDisplayVirtualHeight()), and the backend draws it on that display.
+	 */
+	void setLowerDisplaySize(int width, int height) {
+		if (width == _lowerDisplayWidth && height == _lowerDisplayHeight)
+			return;
+		_lowerDisplayWidth = width;
+		_lowerDisplayHeight = height;
+		recalculateDisplayAreas();
+	}
+
+	bool hasLowerDisplay() const {
+		return _lowerDisplayWidth > 0 && _lowerDisplayHeight > 0 && _windowWidth > 0;
+	}
+
+	/** The height of the lower display in window coordinates. */
+	int lowerDisplayVirtualHeight() const {
+		return hasLowerDisplay() ? (int)((int64)_lowerDisplayHeight * _windowWidth / _lowerDisplayWidth) : 0;
+	}
+
 	int getWindowWidth() const { return _windowWidth; }
 	int getWindowHeight() const { return _windowHeight; }
 
@@ -290,7 +314,7 @@ protected:
 	Common::Point convertWindowToVirtual(int x, int y) const {
 		if (isStackedInGame()) {
 			// With a frozen upper screen, taps there do not move the pointer
-			if (!_stackedLowerPanel && y < (_splitTopRect.bottom + _splitBottomRect.top) / 2)
+			if (!_stackedLowerPanel && y < splitBoundaryY())
 				return _stackedLastPoint;
 			const Common::Rect &r = _stackedLowerPanel ? _splitTopRect : _splitBottomRect;
 			x = CLIP<int>(x, r.left, r.right - 1);
@@ -302,7 +326,7 @@ protected:
 
 		if (isSplitScreenInGame()) {
 			// Points in the gap between both areas go to the nearest one
-			const bool top = y < (_splitTopRect.bottom + _splitBottomRect.top) / 2;
+			const bool top = y < splitBoundaryY();
 			if (!top && _splitScreenPanel)
 				return _splitLayout.windowToGame(x, y, getWidth(), getHeight());
 			const Common::Rect &r = top ? _splitTopRect : _splitBottomRect;
@@ -431,8 +455,12 @@ protected:
 
 		if (isStackedInGame()) {
 			const int half = safeArea.height() / 2;
-			const Common::Rect upper(safeArea.left, safeArea.top, safeArea.right, safeArea.top + half);
-			const Common::Rect lower(safeArea.left, safeArea.top + half, safeArea.right, safeArea.bottom);
+			Common::Rect upper(safeArea.left, safeArea.top, safeArea.right, safeArea.top + half);
+			Common::Rect lower(safeArea.left, safeArea.top + half, safeArea.right, safeArea.bottom);
+			if (hasLowerDisplay()) {
+				upper = safeArea;
+				lower = Common::Rect(0, _windowHeight, _windowWidth, _windowHeight + lowerDisplayVirtualHeight());
+			}
 			populateDisplayAreaDrawRect(getDesiredGameAspectRatio(), getWidth() * getGameRenderScale(),
 					getHeight() * getGameRenderScale(), upper, _splitTopRect);
 			populateDisplayAreaDrawRect(getDesiredGameAspectRatio(), getWidth() * getGameRenderScale(),
@@ -561,6 +589,8 @@ protected:
 	 * OSystem::kFeatureSplitScreen), and the first game row of the bottom one.
 	 */
 	bool _splitScreenActive = false;
+	int _lowerDisplayWidth = 0;
+	int _lowerDisplayHeight = 0;
 	int _splitScreenRow = 0;
 
 	/**
@@ -593,7 +623,7 @@ protected:
 	bool _stackedLowerPanel = false;
 
 	bool isInLowerScreen(int y) const {
-		return isStackedInGame() && _stackedLowerPanel && y >= (_splitTopRect.bottom + _splitBottomRect.top) / 2;
+		return isStackedInGame() && _stackedLowerPanel && y >= splitBoundaryY();
 	}
 
 	Common::Point windowToLowerScreen(int x, int y) const {
@@ -616,8 +646,33 @@ protected:
 	 */
 	static const int kSplitScreenMaxStretchPercent = 150;
 
+	/**
+	 * The window row from which a point belongs to the lower area: the middle
+	 * of the gap between both areas, or the bottom of the window with a lower display.
+	 */
+	int splitBoundaryY() const {
+		return hasLowerDisplay() ? _windowHeight : (_splitTopRect.bottom + _splitBottomRect.top) / 2;
+	}
+
 	void populateSplitScreenRects(const Common::Rect &safeArea) {
 		const int gameW = getWidth(), gameH = getHeight();
+		if (hasLowerDisplay()) {
+			// The scene fills the window, keeping its aspect ratio, and the
+			// interface fills the lower display
+			int sceneW = safeArea.width();
+			int sceneH = (int)((int64)sceneW * _splitScreenRow / gameW);
+			if (sceneH > safeArea.height()) {
+				sceneH = safeArea.height();
+				sceneW = (int)((int64)sceneH * gameW / _splitScreenRow);
+			}
+			const int sceneX = safeArea.left + (safeArea.width() - sceneW) / 2;
+			const int sceneY = safeArea.top + (safeArea.height() - sceneH) / 2;
+			_splitTopRect = Common::Rect(sceneX, sceneY, sceneX + MAX(sceneW, 1), sceneY + MAX(sceneH, 1));
+			_splitBottomRect = Common::Rect(0, _windowHeight, _windowWidth, _windowHeight + lowerDisplayVirtualHeight());
+			if (_splitScreenPanel)
+				_splitLayout.compute(_splitBottomRect, gameW);
+			return;
+		}
 		const int bottomRows = gameH - _splitScreenRow;
 		const int areaW = safeArea.width(), areaH = safeArea.height();
 

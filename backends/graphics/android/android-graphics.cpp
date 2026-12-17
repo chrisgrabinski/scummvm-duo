@@ -39,6 +39,7 @@
 #include "backends/platform/android/android.h"
 #include "backends/platform/android/jni-android.h"
 #include "backends/graphics/android/android-graphics.h"
+#include "backends/graphics/android/lower-display.h"
 #include "backends/graphics/opengl/pipelines/pipeline.h"
 #include "backends/graphics/opengl/texture.h"
 
@@ -119,6 +120,9 @@ void AndroidGraphicsManager::deinitSurface() {
 		_touchcontrols->destroy();
 	}
 
+	AndroidLowerDisplay::release();
+	setLowerDisplaySize(0, 0);
+
 	notifyContextDestroy();
 
 	JNI::deinitSurface();
@@ -153,6 +157,13 @@ void AndroidGraphicsManager::updateScreen() {
 
 	// Sets _forceRedraw if needed
 	dynamic_cast<OSystem_Android *>(g_system)->getTouchControls().beforeDraw();
+
+	// ScummVM Duo: pick up a lower display that appeared or went away
+	int lowerWidth, lowerHeight;
+	if (AndroidLowerDisplay::update(lowerWidth, lowerHeight)) {
+		setLowerDisplaySize(lowerWidth, lowerHeight);
+		_forceRedraw = true;
+	}
 
 	OpenGLGraphicsManager::updateScreen();
 }
@@ -291,6 +302,12 @@ void AndroidGraphicsManager::refreshScreen() {
 	dynamic_cast<OSystem_Android *>(g_system)->getTouchControls().draw();
 
 	JNI::swapBuffers();
+
+	// ScummVM Duo: then the lower display, with the same GL context
+	if (hasLowerDisplay() && AndroidLowerDisplay::beginFrame()) {
+		renderLowerDisplay(_lowerDisplayWidth, _lowerDisplayHeight);
+		AndroidLowerDisplay::endFrame();
+	}
 }
 
 void AndroidGraphicsManager::applyTouchSettings() const {

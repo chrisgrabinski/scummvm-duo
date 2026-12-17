@@ -1128,6 +1128,8 @@ public class ScummVMActivity extends Activity {
 	private MyScummVM _scummvm;
 	private ScummVMEvents _events;
 	private Thread _scummvm_thread;
+	// ScummVM Duo: the lower screen of a dual-screen device
+	private LowerDisplay _lowerDisplay;
 
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
@@ -1277,6 +1279,14 @@ public class ScummVMActivity extends Activity {
 
 		_scummvm_thread = new Thread(null, _scummvm, "ScummVM", 8388608); // 8MB
 		_scummvm_thread.start();
+
+		_lowerDisplay = new LowerDisplay(this, _scummvm, new LowerDisplay.MainSurfaceSize() {
+			@Override
+			public int getMainWidth() { return _main_surface.getWidth(); }
+			@Override
+			public int getMainHeight() { return _main_surface.getHeight(); }
+		});
+		_lowerDisplay.start();
 	}
 
 	@Override
@@ -1356,6 +1366,8 @@ public class ScummVMActivity extends Activity {
 
 		if (_scummvm != null)
 			_scummvm.setPause(false);
+		if (_lowerDisplay != null)
+			_lowerDisplay.start();
 		//_main_surface.showSystemMouseCursor(false);
 		//Log.d(ScummVM.LOG_TAG, "onResume - captureMouse(true)");
 		_main_surface.captureMouse(true);
@@ -1373,6 +1385,9 @@ public class ScummVMActivity extends Activity {
 
 		_pluginBroadcastReceiver.unregister(this);
 
+		// Before the pause, so that the ScummVM thread can let go of the lower surface
+		if (_lowerDisplay != null)
+			_lowerDisplay.stop();
 		if (_scummvm != null)
 			_scummvm.setPause(true);
 		//_main_surface.showSystemMouseCursor(true);

@@ -88,6 +88,9 @@ public abstract class ScummVM implements SurfaceHolder.Callback,
 
 	final public native String getNativeVersionInfo();
 
+	// ScummVM Duo: the surface of the lower display (null when it goes away), see LowerDisplay
+	final public native void setLowerSurface(android.view.Surface surface, int width, int height);
+
 	// CompatHelpers.WindowInsets.SystemInsetsListener interface
 	@Override
 	final public native void systemInsetsUpdated(int[] gestureInsets, int[] systemInsets, int[] cutoutInsets);

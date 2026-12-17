@@ -819,6 +819,63 @@ void OpenGLGraphicsManager::renderCursor() {
 						   _cursorWidthScaled, _cursorHeightScaled);
 }
 
+void OpenGLGraphicsManager::drawGameScreenLayer() {
+	if (_gameScreen && isStackedInGame() && _stackedLowerPanel) {
+		_pipeline->drawTexture(_gameScreen->getGLTexture(), _splitTopRect.left, _splitTopRect.top, _splitTopRect.width(), _splitTopRect.height());
+		if (_lowerScreen)
+			_pipeline->drawTexture(_lowerScreen->getGLTexture(), _splitBottomRect.left, _splitBottomRect.top, _splitBottomRect.width(), _splitBottomRect.height());
+	} else if (_gameScreen && isStackedInGame() && _snapshot) {
+		_pipeline->drawTexture(_snapshot->getGLTexture(), _splitTopRect.left, _splitTopRect.top, _splitTopRect.width(), _splitTopRect.height());
+		_pipeline->drawTexture((_lowerScreen ? _lowerScreen : (_snapshotDiff ? _snapshotDiff : _gameScreen))->getGLTexture(), _splitBottomRect.left, _splitBottomRect.top, _splitBottomRect.width(), _splitBottomRect.height());
+	} else if (_gameScreen && isSplitScreenInGame()) {
+		const Texture &tex = _gameScreen->getGLTexture();
+		const Common::Rect topClip(0, 0, _gameScreen->getWidth(), _splitScreenRow);
+		const Common::Rect bottomClip(0, _splitScreenRow, _gameScreen->getWidth(), _gameScreen->getHeight());
+		_pipeline->drawTexture(tex, _splitTopRect.left, _splitTopRect.top, _splitTopRect.width(), _splitTopRect.height(), topClip);
+		if (_splitScreenPanel) {
+			const Common::Array<SplitScreenLayout::Cell> &cells = _splitLayout.cells();
+			for (uint i = 0; i < cells.size(); i++) {
+				if (cells[i].draw.isEmpty() || (cells[i].lower && !_lowerScreen))
+					continue;
+				_pipeline->drawTexture(cells[i].lower ? _lowerScreen->getGLTexture() : tex,
+				                       cells[i].draw.left, cells[i].draw.top, cells[i].draw.width(), cells[i].draw.height(), cells[i].src);
+			}
+		} else {
+			_pipeline->drawTexture(tex, _splitBottomRect.left, _splitBottomRect.top, _splitBottomRect.width(), _splitBottomRect.height(), bottomClip);
+		}
+	} else if (_gameScreen) {
+		_pipeline->drawTexture(_gameScreen->getGLTexture(), _gameDrawRect.left, _gameDrawRect.top, _gameDrawRect.width(), _gameDrawRect.height());
+	}
+#if defined(USE_OPENGL_GAME) || defined(USE_OPENGL_SHADERS)
+	else if (_renderer3d && _renderer3d->hasTexture()) {
+		_pipeline->drawTexture(_renderer3d->getGLTexture(), _gameDrawRect.left, _gameDrawRect.top, _gameDrawRect.width(), _gameDrawRect.height());
+	}
+#endif
+}
+
+bool OpenGLGraphicsManager::renderLowerDisplay(int width, int height) {
+	const bool inUse = _gameScreen && hasLowerDisplay() && (isSplitScreenInGame() || isStackedInGame());
+
+	// Draw as into a window that has the lower display below the real one,
+	// and show only that lower part
+	const int virtualHeight = _windowHeight + lowerDisplayVirtualHeight();
+	_pipeline->activate();
+	_targetBuffer->setSize(_windowWidth, virtualHeight);
+	_targetBuffer->setViewport(0, 0, width, (int)((int64)virtualHeight * width / _windowWidth));
+	_targetBuffer->enableScissorTest(false);
+	GL_CALL(glClear(GL_COLOR_BUFFER_BIT));
+
+	if (inUse) {
+		_targetBuffer->enableBlend(Framebuffer::kBlendModeOpaque);
+		drawGameScreenLayer();
+		if (_cursorVisible && _cursor && _cursorY >= _windowHeight)
+			renderCursor();
+	}
+
+	_targetBuffer->setSize(_windowWidth, _windowHeight);
+	return inUse;
+}
+
 void OpenGLGraphicsManager::updateScreen() {
 	if ((!_gameScreen
 #if defined(USE_OPENGL_GAME) || defined(USE_OPENGL_SHADERS)
@@ -921,37 +978,7 @@ void OpenGLGraphicsManager::updateScreen() {
 	_targetBuffer->enableBlend(Framebuffer::kBlendModeOpaque);
 
 	// First step: Draw the (virtual) game screen.
-	if (_gameScreen && isStackedInGame() && _stackedLowerPanel) {
-		_pipeline->drawTexture(_gameScreen->getGLTexture(), _splitTopRect.left, _splitTopRect.top, _splitTopRect.width(), _splitTopRect.height());
-		if (_lowerScreen)
-			_pipeline->drawTexture(_lowerScreen->getGLTexture(), _splitBottomRect.left, _splitBottomRect.top, _splitBottomRect.width(), _splitBottomRect.height());
-	} else if (_gameScreen && isStackedInGame() && _snapshot) {
-		_pipeline->drawTexture(_snapshot->getGLTexture(), _splitTopRect.left, _splitTopRect.top, _splitTopRect.width(), _splitTopRect.height());
-		_pipeline->drawTexture((_lowerScreen ? _lowerScreen : (_snapshotDiff ? _snapshotDiff : _gameScreen))->getGLTexture(), _splitBottomRect.left, _splitBottomRect.top, _splitBottomRect.width(), _splitBottomRect.height());
-	} else if (_gameScreen && isSplitScreenInGame()) {
-		const Texture &tex = _gameScreen->getGLTexture();
-		const Common::Rect topClip(0, 0, _gameScreen->getWidth(), _splitScreenRow);
-		const Common::Rect bottomClip(0, _splitScreenRow, _gameScreen->getWidth(), _gameScreen->getHeight());
-		_pipeline->drawTexture(tex, _splitTopRect.left, _splitTopRect.top, _splitTopRect.width(), _splitTopRect.height(), topClip);
-		if (_splitScreenPanel) {
-			const Common::Array<SplitScreenLayout::Cell> &cells = _splitLayout.cells();
-			for (uint i = 0; i < cells.size(); i++) {
-				if (cells[i].draw.isEmpty() || (cells[i].lower && !_lowerScreen))
-					continue;
-				_pipeline->drawTexture(cells[i].lower ? _lowerScreen->getGLTexture() : tex,
-				                       cells[i].draw.left, cells[i].draw.top, cells[i].draw.width(), cells[i].draw.height(), cells[i].src);
-			}
-		} else {
-			_pipeline->drawTexture(tex, _splitBottomRect.left, _splitBottomRect.top, _splitBottomRect.width(), _splitBottomRect.height(), bottomClip);
-		}
-	} else if (_gameScreen) {
-		_pipeline->drawTexture(_gameScreen->getGLTexture(), _gameDrawRect.left, _gameDrawRect.top, _gameDrawRect.width(), _gameDrawRect.height());
-	}
-#if defined(USE_OPENGL_GAME) || defined(USE_OPENGL_SHADERS)
-	else if (_renderer3d && _renderer3d->hasTexture()) {
-		_pipeline->drawTexture(_renderer3d->getGLTexture(), _gameDrawRect.left, _gameDrawRect.top, _gameDrawRect.width(), _gameDrawRect.height());
-	}
-#endif
+	drawGameScreenLayer();
 
 	// Second step: Draw the cursor if necessary and we are not in GUI and it
 #if !USE_FORCED_GLES

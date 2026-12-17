@@ -143,6 +143,20 @@ public:
 protected:
 	void renderCursor();
 
+	/** Draws the game screen (both areas when split) with the current target size. */
+	void drawGameScreenLayer();
+
+public:
+	/**
+	 * ScummVM Duo: draws the part of the game screen laid out below the
+	 * window (see WindowedGraphicsManager::setLowerDisplaySize()) into the
+	 * current surface, of width x height pixels. Returns false when nothing is
+	 * laid out there; the lower display is then cleared.
+	 */
+	bool renderLowerDisplay(int width, int height);
+
+protected:
+
 	/**
 	 * Whether a GLES or GLES2 context is active.
 	 */

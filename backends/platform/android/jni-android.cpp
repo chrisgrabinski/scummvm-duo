@@ -42,6 +42,7 @@
 #include "backends/platform/android/android.h"
 #include "backends/platform/android/jni-android.h"
 #include "backends/platform/android/asset-archive.h"
+#include "backends/graphics/android/lower-display.h"
 
 #include "backends/networking/basic/android/jni.h"
 
@@ -147,7 +148,10 @@ const JNINativeMethod JNI::_natives[] = {
 	{ "notifyAudioDisconnect", "()V",
 		(void *)JNI::notifyAudioDisconnect },
 	{ "getNativeVersionInfo", "()Ljava/lang/String;",
-		(void *)JNI::getNativeVersionInfo }
+		(void *)JNI::getNativeVersionInfo },
+	// ScummVM Duo: the lower display
+	{ "setLowerSurface", "(Landroid/view/Surface;II)V",
+		(void *)AndroidLowerDisplay::setSurface }
 };
 
 JNI::JNI() {

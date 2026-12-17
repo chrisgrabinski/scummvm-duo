@@ -94,6 +94,15 @@ void Framebuffer::setScissorBox(GLint x, GLint y, GLsizei w, GLsizei h) {
 	}
 }
 
+void Framebuffer::setViewport(GLint x, GLint y, GLsizei w, GLsizei h) {
+	_viewport[0] = x;
+	_viewport[1] = y;
+	_viewport[2] = w;
+	_viewport[3] = h;
+	if (isActive())
+		applyViewport();
+}
+
 void Framebuffer::applyViewport() {
 	GL_CALL(glViewport(_viewport[0], _viewport[1], _viewport[2], _viewport[3]));
 }
