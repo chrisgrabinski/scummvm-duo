@@ -20,8 +20,6 @@
  */
 
 #include "common/algorithm.h"
-#include "common/file.h"
-#include "common/fs.h"
 #include "scumm/actor.h"
 #include "scumm/charset.h"
 #include "scumm/he/intern_he.h"
@@ -846,29 +844,7 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 	if (!_splitArrowsFromGame)
 		makeSplitArrows();
 
-#ifdef __ANDROID__
-	{
-		// TEMPORARY: what the engine sees of the verbs, for finding the arrows
-		Common::String d = Common::String::format("items %u slots %d first %d arrows %u/%u verbs %d,%d\n", items.size(), inv->numSlots,
-		                                          inv->firstVerb, _splitArrows[0].size(), _splitArrows[1].size(), _splitArrowVerb[0], _splitArrowVerb[1]);
-		for (int i = 1; i < _numVerbs; i++) {
-			const VerbSlot &v = _verbs[i];
-			if (!v.verbid)
-				continue;
-			d += Common::String::format("slot %d id %d mode %d type %d save %d rect %d,%d-%d,%d\n", i, v.verbid, v.curmode, v.type, v.saveid,
-			                            v.curRect.left, v.curRect.top, v.curRect.right, v.curRect.bottom);
-		}
-		static Common::String last;
-		if (d != last) {
-			last = d;
-			Common::DumpFile f;
-			if (f.open(Common::FSNode("/sdcard/Android/data/app.scummvmduo/files/duo-verbs.txt"))) {
-				f.writeString(d);
-				f.close();
-			}
-		}
-	}
-#endif
+
 
 	// Drawn again when the items, the icons the game shows or the palette change
 	uint32 palette = 0;
@@ -959,7 +935,8 @@ void ScummEngine::captureSplitArrows(const SplitInventory &inv) {
 	Common::Array<Candidate> candidates;
 	for (int i = 1; i < _numVerbs; i++) {
 		const VerbSlot &v = _verbs[i];
-		if (!v.verbid || v.curmode != 1 || v.saveid || v.curRect.isEmpty())
+		// Shown (mode 1) or shown dimmed (mode 2): an arrow that cannot scroll any further
+		if (!v.verbid || v.curmode == 0 || v.saveid || v.curRect.isEmpty())
 			continue;
 		if (v.verbid >= inv.firstVerb && v.verbid < inv.firstVerb + inv.numSlots)
 			continue;
