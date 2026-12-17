@@ -3,6 +3,8 @@ package app.scummvmduo.frontend
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,8 +80,23 @@ class LibraryActivity : ComponentActivity() {
 		}
 	}
 
+	override fun onWindowFocusChanged(hasFocus: Boolean) {
+		super.onWindowFocusChanged(hasFocus)
+		if (hasFocus)
+			hideSystemBars()
+	}
+
+	// Full screen like the game; the bars come back for a moment with a swipe
+	private fun hideSystemBars() {
+		window.insetsController?.let {
+			it.hide(WindowInsets.Type.systemBars())
+			it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+		}
+	}
+
 	override fun onResume() {
 		super.onResume()
+		hideSystemBars()
 		// ScummVM may have added games, or the user changed them in its own launcher
 		games = ScummVMIni.readGames(this)
 	}

@@ -755,6 +755,12 @@ extern "C" int scummvm_main(int argc, const char * const argv[]) {
 			extensionSupportString[neonSupport].c_str());
 	}
 
+#ifdef __ANDROID__
+	// ScummVM Duo: a game started from outside (the frontend's library, a shortcut,
+	// another launcher) goes back there when it ends, rather than to the launcher
+	const bool returnToCaller = nullptr != ConfMan.getActiveDomain();
+#endif
+
 	// Unless a game was specified, show the launcher dialog
 	if (nullptr == ConfMan.getActiveDomain() && !ConfMan.hasKey("dump_all_dialogs"))
 		launcherDialog();
@@ -921,6 +927,11 @@ extern "C" int scummvm_main(int argc, const char * const argv[]) {
 			// Clear the active domain
 			ConfMan.setActiveDomain("");
 		}
+
+#ifdef __ANDROID__
+		if (returnToCaller && nullptr == ConfMan.getActiveDomain())
+			break;
+#endif
 
 		// reset the graphics to default
 		setupGraphics(system);
