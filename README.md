@@ -48,7 +48,8 @@ Known limitations:
 
 ## Using it
 
-1. Build the APK (see [docs/duo/BUILDING.md](docs/duo/BUILDING.md)).
+1. Download the APK from the latest GitHub Actions run or release, or build it yourself (see
+   [docs/duo/BUILDING.md](docs/duo/BUILDING.md)).
 2. Install it, open ScummVM, add your own copy of the game and start it.
 
 Tapping works best in mouse touch mode (tap to move the pointer and click). Choose it with the
@@ -61,9 +62,8 @@ To turn the layout off, add this to `scummvm.ini` (in the app's data folder):
 dual_screen=false
 ```
 
-Debug builds install as `org.scummvm.scummvm.debug`, so they sit next to the official app.
-Release builds use the official application id; change `applicationId` in
-`dists/android/build.gradle` if you want a distinct app.
+The app installs as `app.scummvmduo` (debug builds: `app.scummvmduo.debug`), so it sits next to
+the official ScummVM.
 
 ## How it works
 
@@ -79,8 +79,8 @@ No game data is included or provided. You need your own copies of the games.
 ## Credits and license
 
 - [ScummVM](https://www.scummvm.org/) and its contributors (see [AUTHORS](AUTHORS) and
-  [COPYRIGHT](COPYRIGHT)), which this is based on. Upstream commit this fork starts from:
-  `e9c3c1b4f54a29db1cf41d9707342d8124d06a59`.
+  [COPYRIGHT](COPYRIGHT)), which this is based on. Based on the ScummVM release
+  `v2026.4.0`.
 - [Oboe](https://github.com/google/oboe) (Apache-2.0) is needed to build the Android audio
   backend; it is not included in this repository.
 - The dual-screen changes were written with AI assistance (Claude, by Anthropic) and directed and

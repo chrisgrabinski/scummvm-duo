@@ -1,5 +1,5 @@
 name: CI
-on: [push, pull_request]
+on: workflow_dispatch # ScummVM Duo: upstream CI, run by hand only
 #  schedule:
 #    - cron: '0 0-23/4 * * *'
 permissions:

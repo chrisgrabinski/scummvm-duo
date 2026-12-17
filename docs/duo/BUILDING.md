@@ -1,5 +1,28 @@
 # Building the Android app
 
+## On GitHub Actions (the usual way)
+
+`.github/workflows/duo-android.yml` builds the arm64 app on every push (except to `master`) and on
+pull requests, in ScummVM's own Android toolchain image (`scummvm/dockerized-toolchains:android`, which
+has the NDK and all libraries). Each run uploads an artifact with:
+
+- `ScummVM-Duo-debug.apk` (installs as `app.scummvmduo.debug`),
+- `ScummVM-Duo.apk`, signed with the release key, or `ScummVM-Duo-release-unsigned.apk` if the
+  signing secrets (`DUO_KEYSTORE_BASE64`, `DUO_KEYSTORE_PASSWORD`, `DUO_KEY_ALIAS`) are not set,
+- `configured-features.txt`, the libraries the build found.
+
+A tag `v*` (for example `v0.1.0`) also publishes a GitHub Release with the signed APK. The Android build
+needs more memory than a small machine has (Gradle runs out of memory with 4 GB).
+
+To install a run's debug APK:
+
+```bash
+gh run download <run-id> -R chrisgrabinski/scummvm-duo
+adb install -r scummvm-duo-*/out/ScummVM-Duo-debug.apk
+```
+
+## On your own machine
+
 The Android port of ScummVM is built on Linux (or WSL on Windows). The scripts in
 `tools/duo-android-build` set up what is needed under `~/android-toolchain` without root, and
 were used to produce the debug APK. They assume Linux x86_64 and download a JDK (Temurin 21),

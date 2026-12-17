@@ -10,6 +10,7 @@ on:
 
 jobs:
   scan-commits:
+    if: github.repository == 'scummvm/scummvm' # ScummVM Duo: upstream only
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write

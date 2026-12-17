@@ -1,0 +1,102 @@
+# ScummVM Duo: builds the Android app (arm64) with ScummVM's own Android toolchain image,
+# which has the NDK and every library (Oboe, FLAC, Vorbis, MAD, FreeType, ...) built in.
+#
+# - Every push and pull request: a debug APK (installs as app.scummvmduo.debug) and a release APK.
+# - The release APK is signed when the DUO_KEYSTORE_BASE64, DUO_KEYSTORE_PASSWORD and DUO_KEY_ALIAS
+#   secrets are set; otherwise it stays unsigned.
+# - A tag v* also publishes a GitHub Release with the signed APK.
+name: Android (ScummVM Duo)
+
+on:
+  push:
+    branches-ignore: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: duo-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build arm64 APK
+    runs-on: ubuntu-latest
+    container: scummvm/dockerized-toolchains:android
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          T="${ANDROID_TOOLCHAIN:-$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64}"
+          echo "ANDROID_TOOLCHAIN=$T" >> "$GITHUB_ENV"
+          echo "CXX=$T/bin/aarch64-linux-android21-clang++" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_LIBDIR=$T/sysroot/usr/lib/aarch64-linux-android/21/pkgconfig" >> "$GITHUB_ENV"
+          echo "$T/sysroot/usr/bin/aarch64-linux-android/21" >> "$GITHUB_PATH"
+
+      - name: Run configure
+        run: |
+          mkdir -p build && cd build
+          ../configure --host=android-arm64-v8a --enable-release \
+            --disable-all-engines --enable-engine=scumm,scumm-7-8 --disable-detection-full
+          grep -E '^(USE_|ENABLE_)' config.mk | sort > ../configured-features.txt
+          cat ../configured-features.txt
+
+      - name: Build
+        run: |
+          cd build
+          make -j"$(nproc)"
+          make androidrelease
+
+      - name: Sign the release APK
+        env:
+          DUO_KEYSTORE_BASE64: ${{ secrets.DUO_KEYSTORE_BASE64 }}
+          DUO_KEYSTORE_PASSWORD: ${{ secrets.DUO_KEYSTORE_PASSWORD }}
+          DUO_KEY_ALIAS: ${{ secrets.DUO_KEY_ALIAS }}
+        run: |
+          mkdir -p out
+          cp build/ScummVM-debug.apk out/ScummVM-Duo-debug.apk
+          if [ -z "$DUO_KEYSTORE_BASE64" ]; then
+            echo "No signing key set: the release APK stays unsigned."
+            cp build/ScummVM-release-unsigned.apk out/ScummVM-Duo-release-unsigned.apk
+            exit 0
+          fi
+          APKSIGNER=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | sort -V | tail -1)
+          printf '%s' "$DUO_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/duo.p12"
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/duo.p12" --ks-type PKCS12 --ks-key-alias "$DUO_KEY_ALIAS" \
+            --ks-pass env:DUO_KEYSTORE_PASSWORD --key-pass env:DUO_KEYSTORE_PASSWORD \
+            --out out/ScummVM-Duo.apk build/ScummVM-release-unsigned.apk
+          rm -f "$RUNNER_TEMP/duo.p12"
+          "$APKSIGNER" verify --print-certs out/ScummVM-Duo.apk | grep -i 'SHA-256 digest'
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: scummvm-duo-${{ github.sha }}
+          path: |
+            out/*.apk
+            configured-features.txt
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: scummvm-duo-${{ github.sha }}
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -f out/ScummVM-Duo.apk || { echo "No signed APK: set the signing secrets first."; exit 1; }
+          gh release create "$GITHUB_REF_NAME" out/ScummVM-Duo.apk -R "$GITHUB_REPOSITORY" \
+            --title "ScummVM Duo $GITHUB_REF_NAME" --generate-notes --prerelease
