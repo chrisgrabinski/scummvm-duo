@@ -784,8 +784,24 @@ int ScummEngine_v6::splitSlotObject(int slot) {
 }
 
 void ScummEngine_v6::splitScrollTo(int obj, int index) {
-	// Given an item, the inventory script of Day of the Tentacle scrolls to it
+	// Given an item, the inventory script of Day of the Tentacle scrolls to it,
+	// but only down: for items above the slots, click its arrows as a player would
 	runInventoryScript(obj);
+	const SplitInventory &inv = *splitInventory();
+	for (int a = 0; a < 2; a++) {
+		if (!_splitArrowVerb[a])
+			continue;
+		for (int tries = 0; tries < 32; tries++) {
+			for (int k = 0; k < inv.numSlots; k++) {
+				if (splitSlotObject(k) == obj)
+					return;
+			}
+			const int before = splitSlotObject(0);
+			runInputScript(kVerbClickArea, _splitArrowVerb[a], 1);
+			if (splitSlotObject(0) == before)
+				break; // That arrow does not scroll any further
+		}
+	}
 }
 
 bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement> &elements) {
@@ -821,11 +837,13 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 		}
 	}
 
+	captureSplitArrows(*inv);
+
 	// Drawn again when the items, the icons the game shows or the palette change
 	uint32 palette = 0;
 	for (int i = 0; i < 768; i++)
 		palette = palette * 31 + _currentPalette[i];
-	Common::String sig = Common::String::format("%d|%d|%u|%u|", ego, _currentRoom, palette, _splitEmptySlot.size());
+	Common::String sig = Common::String::format("%d|%d|%u|%u|%u|", ego, _currentRoom, palette, _splitEmptySlot.size(), _splitArrows[1].size());
 	for (int i = 0; i < inv->numSlots; i++) {
 		const int slot = getVerbSlot(inv->firstVerb + i, 0);
 		sig += Common::String::format("%d,", slot ? _verbs[slot].imgindex : -1);
@@ -848,7 +866,77 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 		e.src = Common::Rect(x + inv->left, inv->top, x + inv->right, inv->bottom);
 		elements.push_back(e);
 	}
+	if (!_splitArrows[0].empty() && !_splitArrows[1].empty()) {
+		// The arrows, after the items: the backend scrolls its grid with them
+		for (int a = 0; a < 2; a++) {
+			const int x = (_splitItems.size() + 1 + a) * kSplitItemPitch;
+			e.group = 10 + a;
+			e.src = Common::Rect(x, 0, x + _splitArrowW[a], _splitArrowH[a]);
+			elements.push_back(e);
+		}
+	}
 	return true;
+}
+
+// Keeps the look of the two arrows next to the game's slots, when it shows them:
+// the shown verbs other than the slots, beside the slots and as high as they are
+void ScummEngine::captureSplitArrows(const SplitInventory &inv) {
+	Common::Rect slots;
+	bool hasSlots = false;
+	for (int k = 0; k < inv.numSlots; k++) {
+		const int slot = getVerbSlot(inv.firstVerb + k, 0);
+		if (!slot || !_verbs[slot].curmode)
+			return;
+		if (hasSlots)
+			slots.extend(_verbs[slot].curRect);
+		else
+			slots = _verbs[slot].curRect;
+		hasSlots = true;
+	}
+	if (!hasSlots)
+		return;
+
+	int found[2] = {0, 0};
+	int count = 0;
+	for (int i = 1; i < _numVerbs; i++) {
+		const VerbSlot &v = _verbs[i];
+		if (!v.verbid || v.curmode != 1 || v.saveid || v.curRect.isEmpty())
+			continue;
+		if (v.verbid >= inv.firstVerb && v.verbid < inv.firstVerb + inv.numSlots)
+			continue;
+		const Common::Rect &r = v.curRect;
+		const bool beside = r.top >= slots.top - 2 && r.bottom <= slots.bottom + 2 &&
+		                    (r.right <= slots.left + 2 || r.left >= slots.right - 2) &&
+		                    r.width() <= kSplitItemPitch && r.height() <= slots.height();
+		if (!beside)
+			continue;
+		if (count == 2)
+			return; // More than two: not the arrows we know
+		found[count++] = i;
+	}
+	if (count != 2)
+		return;
+	if (_verbs[found[0]].curRect.top > _verbs[found[1]].curRect.top)
+		SWAP(found[0], found[1]);
+
+	_splitArrowVerb[0] = _verbs[found[0]].verbid;
+	_splitArrowVerb[1] = _verbs[found[1]].verbid;
+
+	VirtScreen &vs = _virtscr[kVerbVirtScreen];
+	if (!vs.Graphics::Surface::getPixels())
+		return;
+	for (int a = 0; a < 2; a++) {
+		Common::Rect r = _verbs[found[a]].curRect;
+		r.translate(0, -vs.topline);
+		r.clip(Common::Rect(vs.w, vs.h));
+		if (r.isEmpty())
+			return;
+		_splitArrowW[a] = r.width();
+		_splitArrowH[a] = r.height();
+		_splitArrows[a].resize(r.width() * r.height());
+		for (int y = 0; y < r.height(); y++)
+			memcpy(&_splitArrows[a][y * r.width()], vs.getBasePtr(r.left + vs.xstart, r.top + y), r.width());
+	}
 }
 
 void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
@@ -891,8 +979,10 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 	vs.hasTwoBuffers = false;
 
 	const Graphics::PixelFormat format = g_system->getOverlayFormat();
+	const bool arrows = !_splitArrows[0].empty() && !_splitArrows[1].empty();
+	const int imageH = MAX(inv.h, arrows ? MAX(_splitArrowH[0], _splitArrowH[1]) : 0);
 	Graphics::Surface image;
-	image.create(icons.size() * kSplitItemPitch, inv.h, format);
+	image.create((icons.size() + (arrows ? 2 : 0)) * kSplitItemPitch, imageH, format);
 	image.fillRect(Common::Rect(image.w, image.h), format.ARGBToColor(255, 0, 0, 0));
 	for (uint i = 0; i < icons.size(); i++) {
 		memset(buffer.data(), 0, buffer.size());
@@ -909,6 +999,16 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 			const byte *src = pixels + y * pitch;
 			for (int x = 0; x < inv.w; x++)
 				image.setPixel(i * kSplitItemPitch + x, y, format.ARGBToColor(255, _currentPalette[src[x] * 3], _currentPalette[src[x] * 3 + 1], _currentPalette[src[x] * 3 + 2]));
+		}
+	}
+
+	for (int a = 0; arrows && a < 2; a++) {
+		const int x0 = (icons.size() + a) * kSplitItemPitch;
+		for (int y = 0; y < _splitArrowH[a]; y++) {
+			for (int x = 0; x < _splitArrowW[a]; x++) {
+				const byte c = _splitArrows[a][y * _splitArrowW[a] + x];
+				image.setPixel(x0 + x, y, format.ARGBToColor(255, _currentPalette[c * 3], _currentPalette[c * 3 + 1], _currentPalette[c * 3 + 2]));
+			}
 		}
 	}
 

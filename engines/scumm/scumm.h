@@ -1459,6 +1459,10 @@ protected:
 	Common::Array<int> _splitItems;    // The items shown, in the order of the game's inventory
 	Common::String _splitItemsSignature;
 	Common::Array<byte> _splitEmptySlot; // The look of an empty slot, for games without an image for it
+	Common::Array<byte> _splitArrows[2];  // The look of the game's arrows that scroll its slots (up, down)
+	int _splitArrowW[2] = {0, 0}, _splitArrowH[2] = {0, 0};
+	int _splitArrowVerb[2] = {0, 0};      // Their verb ids
+	void captureSplitArrows(const SplitInventory &inv);
 
 	Common::Array<OSystem::SplitScreenElement> _splitScreenElements;
 	bool _splitScreenElementsSent = false;

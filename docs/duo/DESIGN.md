@@ -120,10 +120,12 @@ inventory box (group 5), and the layout shows the two boxes whole, one above the
 
 These games show a few items at a time, in slot verbs scrolled by two arrow verbs; the split screen
 shows all of them, below the verbs, in a grid of four columns of cells shaped like the game's slots
-(`addItemGrid()`). When there are more rows than fit, the grid scrolls with a vertical swipe, and the
-row below the last full one shows in part. The backend tells a swipe from a tap: a press on the grid
-is held back, and becomes a scroll once it moves more than 40 window pixels, or else a tap on the
-item when it is released (`AndroidGraphicsManager::filterItemGridEvent()`). It replaces the inventory box while the game shows its arrow verb (not in
+(`addItemGrid()`), as many full rows as fit. The engine also sends the look of the game's two arrows
+next to its slots (groups 10 and 11, found by `captureSplitArrows()`: the two shown verbs beside the
+slots); they go in a column left of the items, and a tap on one scrolls the grid by a row
+(`AndroidGraphicsManager::filterItemGridEvent()`). An arrow shows only when it can scroll. A tap on an
+item has the game scroll its own slots to it first (`splitScrollTo()`); Day of the Tentacle's script
+only scrolls down, so for items above its slots the engine clicks the game's arrows. It replaces the inventory box while the game shows its arrow verb (not in
 conversations and cutscenes).
 
 The numbers, in `kSplitInventories` (verbs.cpp), are from the games' scripts, read with a
