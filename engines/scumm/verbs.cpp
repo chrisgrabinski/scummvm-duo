@@ -19,6 +19,7 @@
  *
  */
 
+#include "common/algorithm.h"
 #include "scumm/actor.h"
 #include "scumm/charset.h"
 #include "scumm/he/intern_he.h"
@@ -837,7 +838,9 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 		}
 	}
 
-	captureSplitArrows(*inv);
+	// The game shows its arrows only when it has more items than slots
+	if ((int)items.size() > inv->numSlots)
+		captureSplitArrows(*inv);
 
 	// Drawn again when the items, the icons the game shows or the palette change
 	uint32 palette = 0;
@@ -896,8 +899,11 @@ void ScummEngine::captureSplitArrows(const SplitInventory &inv) {
 	if (!hasSlots)
 		return;
 
-	int found[2] = {0, 0};
-	int count = 0;
+	// Candidates: shown verbs other than the slots, no wider than a slot, within
+	// the height of the slots and beside them. The verbs of the verb box can be
+	// beside them too: prefer images, then the ones closest to the slots
+	struct Candidate { int slot, rank; };
+	Common::Array<Candidate> candidates;
 	for (int i = 1; i < _numVerbs; i++) {
 		const VerbSlot &v = _verbs[i];
 		if (!v.verbid || v.curmode != 1 || v.saveid || v.curRect.isEmpty())
@@ -905,18 +911,30 @@ void ScummEngine::captureSplitArrows(const SplitInventory &inv) {
 		if (v.verbid >= inv.firstVerb && v.verbid < inv.firstVerb + inv.numSlots)
 			continue;
 		const Common::Rect &r = v.curRect;
-		const bool beside = r.top >= slots.top - 2 && r.bottom <= slots.bottom + 2 &&
-		                    (r.right <= slots.left + 2 || r.left >= slots.right - 2) &&
-		                    r.width() <= kSplitItemPitch && r.height() <= slots.height();
-		if (!beside)
+		if (r.top < slots.top - 2 || r.bottom > slots.bottom + 2 || r.width() > kSplitItemPitch || r.height() > slots.height())
 			continue;
-		if (count == 2)
-			return; // More than two: not the arrows we know
-		found[count++] = i;
+		int gap;
+		if (r.right <= slots.left + 2)
+			gap = slots.left - r.right;
+		else if (r.left >= slots.right - 2)
+			gap = r.left - slots.right;
+		else
+			continue;
+		Candidate c = { i, (v.type == kImageVerbType ? 0 : 1000) + ABS(gap) };
+		candidates.push_back(c);
 	}
-	if (count != 2)
+	if (candidates.size() < 2)
 		return;
-	if (_verbs[found[0]].curRect.top > _verbs[found[1]].curRect.top)
+	Common::sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b) { return a.rank < b.rank; });
+	int found[2] = { candidates[0].slot, candidates[1].slot };
+	// One above the other, not side by side
+	const Common::Rect &r0 = _verbs[found[0]].curRect, &r1 = _verbs[found[1]].curRect;
+	if (r0.top < r1.bottom && r1.top < r0.bottom)
+		return;
+	// Alike, as arrows are (two verbs of the box rarely are)
+	if (_verbs[found[0]].type != _verbs[found[1]].type || ABS(r0.width() - r1.width()) > 1 || ABS(r0.height() - r1.height()) > 1)
+		return;
+	if (r0.top > r1.top)
 		SWAP(found[0], found[1]);
 
 	_splitArrowVerb[0] = _verbs[found[0]].verbid;
