@@ -98,6 +98,29 @@ import java.util.Map;
 import java.util.TreeSet;
 
 public class ScummVMActivity extends Activity {
+
+	/**
+	 * ScummVM Duo: command line arguments from the frontend, for example to add
+	 * the games of a folder (--add --recursive --path=...).
+	 */
+	public static final String EXTRA_ARGS = "app.scummvmduo.ARGS";
+
+	// The arguments ScummVM starts with: the game in the intent's data, or the frontend's arguments
+	private static String[] argsFor(Intent intent) {
+		final String[] extra = intent.getStringArrayExtra(EXTRA_ARGS);
+		if (extra != null) {
+			final String[] args = new String[extra.length + 1];
+			args[0] = "ScummVM";
+			System.arraycopy(extra, 0, args, 1, extra.length);
+			return args;
+		}
+		final Uri data = intent.getData();
+		if (data == null) {
+			return new String[]{ "ScummVM" };
+		}
+		return new String[]{ "ScummVM", data.getSchemeSpecificPart() };
+	}
+
 	/* Establish whether the hover events are available */
 	private static boolean _hoverAvailable;
 
@@ -1225,19 +1248,7 @@ public class ScummVMActivity extends Activity {
 		// We should have a valid path to a configuration file here
 
 		// Start ScummVM
-		final Uri intentData = getIntent().getData();
-		String[] args;
-		if (intentData == null) {
-			args = new String[]{
-				"ScummVM"
-			};
-		} else {
-			args = new String[]{
-				"ScummVM",
-				intentData.getSchemeSpecificPart()
-			};
-		}
-		_scummvm.setArgs(args);
+		_scummvm.setArgs(argsFor(getIntent()));
 
 		Log.d(ScummVM.LOG_TAG, "Hover available: " + _hoverAvailable);
 		MouseHelper mouseHelper = null;
@@ -1303,14 +1314,15 @@ public class ScummVMActivity extends Activity {
 		super.onNewIntent(intent);
 
 		Uri intentData = intent.getData();
+		final boolean hasArgs = intent.getStringArrayExtra(EXTRA_ARGS) != null;
 
 		// No specific game, we just continue
-		if (intentData == null) {
+		if (intentData == null && !hasArgs) {
 			return;
 		}
 
 		// Same game requested, we continue too
-		if (intentData.equals(getIntent().getData())) {
+		if (!hasArgs && intentData.equals(getIntent().getData())) {
 			return;
 		}
 
@@ -1344,11 +1356,7 @@ public class ScummVMActivity extends Activity {
 
 		_finishing = false;
 
-		String[] args = new String[]{
-			"ScummVM",
-			intentData.getSchemeSpecificPart()
-		};
-		_scummvm.setArgs(args);
+		_scummvm.setArgs(argsFor(intent));
 
 		_scummvm_thread = new Thread(_scummvm, "ScummVM");
 		_scummvm_thread.start();

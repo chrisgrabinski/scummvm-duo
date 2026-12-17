@@ -1,5 +1,18 @@
+// ScummVM Duo: the frontend is Kotlin and Jetpack Compose. The Kotlin built into the
+// Android Gradle plugin is raised to the version of the Compose compiler plugin.
+buildscript {
+	repositories {
+		google()
+		mavenCentral()
+	}
+	dependencies {
+		classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0"
+	}
+}
+
 plugins {
 	id('com.android.application') version '9.3.2'
+	id('org.jetbrains.kotlin.plugin.compose') version '2.5.0'
 }
 
 // Load our source dependent properties
@@ -21,12 +34,13 @@ android {
         version = release(37)
     }
     ndkVersion = "23.2.8568313"
-    enableKotlin = false
+    enableKotlin = true
 
     defaultConfig {
         applicationId "app.scummvmduo"
 
-        minSdkVersion 16
+        // ScummVM Duo: Android 11, the handhelds it is for run 13 or later
+        minSdkVersion 30
 
         // Includes the default ProGuard rules files that are packaged with
         // the Android Gradle plugin. To learn more, go to the section about
@@ -118,6 +132,7 @@ android {
                 assets.srcDirs 'mainAssets/src/main/assets/'
             }
             java.srcDirs srcProperties['srcdir'] + '/backends/platform/android/'
+            kotlin.srcDirs srcProperties['srcdir'] + '/backends/platform/android/'
             jniLibs.srcDirs 'lib/'
             res.srcDirs srcProperties['srcdir'] + '/dists/android/res/'
             manifest.srcFile srcProperties['srcdir'] + '/dists/android/AndroidManifest.xml'
@@ -125,6 +140,9 @@ android {
     }
     lint {
         abortOnError = false
+    }
+    buildFeatures {
+        compose = true
     }
 
     if (project.hasProperty('splitAssets')) {
@@ -134,4 +152,11 @@ android {
 
 dependencies {
     implementation "androidx.annotation:annotation:1.10.0"
+
+    // ScummVM Duo: the frontend
+    implementation platform("androidx.compose:compose-bom:2026.12.00")
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.foundation:foundation"
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.activity:activity-compose:1.13.0"
 }

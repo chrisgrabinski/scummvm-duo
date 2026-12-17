@@ -92,6 +92,11 @@
 			android:theme="@style/AppTheme"
 			android:windowSoftInputMode="adjustResize" />
 		<activity
+			android:name="app.scummvmduo.frontend.LibraryActivity"
+			android:configChanges="orientation|keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout"
+			android:exported="false"
+			android:theme="@style/AppTheme" />
+		<activity
 			android:name=".ShortcutCreatorActivity"
 			android:exported="true"
 			android:label="@string/shortcut_creator_title"
