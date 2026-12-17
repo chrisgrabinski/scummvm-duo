@@ -119,9 +119,11 @@ inventory box (group 5), and the layout shows the two boxes whole, one above the
 ### All the inventory items (Monkey Island, Monkey Island 2, Fate of Atlantis, Day of the Tentacle)
 
 These games show a few items at a time, in slot verbs scrolled by two arrow verbs; the split screen
-shows all of them, below the verbs, in a grid of as many rows and columns as fit with cells at least
-as large as the game's slots (made smaller only when the items would not fit otherwise), grown to fill
-the area (`addItemGrid()`). It replaces the inventory box while the game shows its arrow verb (not in
+shows all of them, below the verbs, in a grid of four columns of cells shaped like the game's slots
+(`addItemGrid()`). When there are more rows than fit, the grid scrolls with a vertical swipe, and the
+row below the last full one shows in part. The backend tells a swipe from a tap: a press on the grid
+is held back, and becomes a scroll once it moves more than 40 window pixels, or else a tap on the
+item when it is released (`AndroidGraphicsManager::filterItemGridEvent()`). It replaces the inventory box while the game shows its arrow verb (not in
 conversations and cutscenes).
 
 The numbers, in `kSplitInventories` (verbs.cpp), are from the games' scripts, read with a

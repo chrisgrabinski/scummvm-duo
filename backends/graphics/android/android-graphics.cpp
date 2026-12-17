@@ -361,7 +361,69 @@ void AndroidGraphicsManager::touchControlNotifyChanged() {
 	_forceRedraw = true;
 }
 
+int AndroidGraphicsManager::filterItemGridEvent(Common::Event &event) {
+	const bool grid = isSplitScreenInGame() && _splitScreenPanel && _splitLayout.itemGridScrollable();
+	if (!grid) {
+		_gridPressed = false;
+		return -1;
+	}
+
+	// Moves of more than this (in window pixels) scroll rather than tap
+	const int kDragThreshold = 40;
+	const Common::Point p = event.mouse;
+
+	switch (event.type) {
+	case Common::EVENT_LBUTTONDOWN:
+		if (!_splitLayout.itemGridArea().contains(p))
+			return -1;
+		_gridPressed = true;
+		_gridDragging = false;
+		_gridPressPoint = p;
+		_gridPressScroll = _splitLayout.itemScroll();
+		setMousePosition(p.x, p.y);
+		return 2;
+
+	case Common::EVENT_MOUSEMOVE: {
+		if (!_gridPressed)
+			return -1;
+		const int dy = p.y - _gridPressPoint.y;
+		if (!_gridDragging && ABS(dy) > kDragThreshold)
+			_gridDragging = true;
+		if (_gridDragging) {
+			_splitLayout.setItemScroll(_gridPressScroll - dy);
+			_splitLayout.compute(_splitBottomRect, getWidth());
+			_forceRedraw = true;
+		}
+		setMousePosition(p.x, p.y);
+		return 2;
+	}
+
+	case Common::EVENT_LBUTTONUP: {
+		if (!_gridPressed)
+			return -1;
+		_gridPressed = false;
+		if (_gridDragging)
+			return 2;
+		// A tap: the engine reacts to the press, so send that now
+		Common::Point inImage;
+		if (!_splitLayout.windowToLowerImage(_gridPressPoint.x, _gridPressPoint.y, inImage))
+			return 2;
+		event.type = Common::EVENT_LOWER_SCREEN_TOUCH;
+		event.customType = 0;
+		event.mouse = inImage;
+		return 1;
+	}
+
+	default:
+		return -1;
+	}
+}
+
 int AndroidGraphicsManager::filterLowerScreenEvent(Common::Event &event) {
+	const int grid = filterItemGridEvent(event);
+	if (grid >= 0)
+		return grid;
+
 	// Taps on the cells of the split screen layout drawn from the lower screen image go there too
 	Common::Point inImage;
 	const bool inPanel = !isInLowerScreen(event.mouse.y) && isSplitScreenInGame() && _splitScreenPanel &&

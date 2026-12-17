@@ -80,6 +80,17 @@ protected:
 	void refreshScreen() override;
 
 private:
+	/**
+	 * ScummVM Duo: a press on a scrolling item grid becomes a swipe that
+	 * scrolls it once it moves far enough, else a tap on its release.
+	 * @return as filterLowerScreenEvent(), or -1 if the event is not for the grid.
+	 */
+	int filterItemGridEvent(Common::Event &event);
+	bool _gridPressed = false;
+	bool _gridDragging = false;
+	Common::Point _gridPressPoint;
+	int _gridPressScroll = 0;
+
 	OpenGL::Surface *_touchcontrols;
 	int _old_touch_mode;
 	bool _rendering3d;

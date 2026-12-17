@@ -53,8 +53,18 @@ public:
 
 	const Common::Array<Cell> &cells() const { return _cells; }
 
+	/** Whether the item grid has more items than fit, and scrolls. */
+	bool itemGridScrollable() const { return _itemScrollMax > 0; }
+	/** Where the item grid is in the window (empty if there is none). */
+	const Common::Rect &itemGridArea() const { return _itemGridArea; }
+	int itemScroll() const { return _itemScroll; }
+	/** Scrolls the item grid by this many window pixels; takes effect at the next compute(). */
+	void setItemScroll(int pixels) { _itemScroll = pixels; }
+
 	void compute(const Common::Rect &area, int gameWidth) {
 		_cells.clear();
+		_itemGridArea = Common::Rect();
+		_itemScrollMax = 0;
 		_area = area;
 		_gameWidth = gameWidth;
 		if (area.isEmpty())
@@ -442,34 +452,63 @@ private:
 	// area with cells at least as large as the empty slot (group 9) at scale s, made smaller only
 	// when the items would not fit. The cells grow to fill the area; each is filled with the
 	// background of the empty slot, leaving a thin black border, and has its icon centered.
-	void addItemGrid(const Common::Array<Common::Rect> &items, const Common::Rect &emptySlot, const Common::Rect &area, float s) {
+	/** The item grid has this many columns; more items than fit scroll. */
+	static const int kItemColumns = 4;
+
+	// Adds a cell for the part of draw inside clip, with the matching part of src
+	void addClippedCell(const Common::Rect &src, const Common::Rect &draw, const Common::Rect &clip, bool lower) {
+		Common::Rect d = draw;
+		d.clip(clip);
+		if (d.isEmpty() || draw.isEmpty())
+			return;
+		const Common::Rect sr(src.left + (d.left - draw.left) * src.width() / draw.width(),
+		                      src.top + (d.top - draw.top) * src.height() / draw.height(),
+		                      src.left + (d.right - draw.left) * src.width() / draw.width(),
+		                      src.top + (d.bottom - draw.top) * src.height() / draw.height());
+		if (sr.isEmpty())
+			return;
+		addCell(sr, d, Common::Rect(), false, lower);
+	}
+
+	// All the inventory items, in kItemColumns columns of cells shaped like the
+	// game's slots. When there are more rows than fit, the grid scrolls
+	// (setItemScroll()), and the row below the last full one shows in part.
+	void addItemGrid(const Common::Array<Common::Rect> &items, const Common::Rect &emptySlot, const Common::Rect &area) {
 		if (area.isEmpty() || emptySlot.isEmpty())
 			return;
 		const int n = items.size();
-		int cols = 1, rows = 1;
-		for (int i = 0; i < 40; i++) {
-			cols = MAX<int>(1, (int)(area.width() / (emptySlot.width() * s)));
-			rows = MAX<int>(1, (int)(area.height() / (emptySlot.height() * s)));
-			if (cols * rows >= n)
-				break;
-			s *= 0.95f;
-		}
-
+		const int cols = kItemColumns;
 		const float cellW = (float)area.width() / cols;
-		const float cellH = (float)area.height() / rows;
+		const float s = cellW / emptySlot.width();
+		const float cellH = emptySlot.height() * s;
+		const float border = s;
+
+		const int itemRows = (n + cols - 1) / cols;
+		const int areaRows = (int)(area.height() / cellH + 0.999f);
+		const int rows = MAX(MAX(itemRows, areaRows), 1);
+
+		_itemGridArea = area;
+		_itemScrollMax = MAX<int>(0, (int)(itemRows * cellH) - area.height());
+		_itemScroll = CLIP<int>(_itemScroll, 0, _itemScrollMax);
+
 		const Common::Rect fill(emptySlot.left + 1, emptySlot.top + 1, emptySlot.left + 2, emptySlot.top + 2);
 		for (int j = 0; j < cols * rows; j++) {
 			const float x = area.left + (j % cols) * cellW;
-			const float y = area.top + (j / cols) * cellH;
-			addCell(fill, Common::Rect((int)(x + s), (int)(y + s), (int)(x + cellW - s), (int)(y + cellH - s)), Common::Rect(), false, true);
+			const float y = area.top + (j / cols) * cellH - _itemScroll;
+			if (y >= area.bottom || y + cellH <= area.top)
+				continue;
+			addClippedCell(fill, Common::Rect((int)(x + border), (int)(y + border), (int)(x + cellW - border), (int)(y + cellH - border)), area, true);
 			if (j >= n)
 				continue;
 			const Common::Rect &icon = items[j];
 			const float iconX = x + (cellW - icon.width() * s) / 2;
 			const float iconY = y + (cellH - icon.height() * s) / 2;
-			addCell(icon, Common::Rect((int)iconX, (int)iconY, (int)(iconX + icon.width() * s + 0.5f), (int)(iconY + icon.height() * s + 0.5f)),
-			        Common::Rect(), false, true);
-			addCell(icon, Common::Rect(), Common::Rect((int)x, (int)y, (int)(x + cellW), (int)(y + cellH)), false, true);
+			addClippedCell(icon, Common::Rect((int)iconX, (int)iconY, (int)(iconX + icon.width() * s + 0.5f), (int)(iconY + icon.height() * s + 0.5f)),
+			               area, true);
+			Common::Rect hit((int)x, (int)y, (int)(x + cellW), (int)(y + cellH));
+			hit.clip(area);
+			if (!hit.isEmpty())
+				addCell(icon, Common::Rect(), hit, false, true);
 		}
 	}
 
@@ -540,7 +579,7 @@ private:
 				}
 				y += h + gapSrc * scale;
 			}
-			addItemGrid(items, emptySlot, Common::Rect(area.left, (int)y, area.right, area.bottom), scale);
+			addItemGrid(items, emptySlot, Common::Rect(area.left, (int)y, area.right, area.bottom));
 			return;
 		}
 
@@ -575,6 +614,9 @@ private:
 	Common::Array<Cell> _cells;
 	Common::Rect _area;
 	int _gameWidth = 320;
+	Common::Rect _itemGridArea;
+	int _itemScroll = 0;
+	int _itemScrollMax = 0;
 };
 
 #endif
