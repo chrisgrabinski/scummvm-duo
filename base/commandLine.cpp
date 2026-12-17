@@ -1711,6 +1711,9 @@ static Common::String detectGames(const Common::Path &path, const Common::String
 
 static int recAddGames(const Common::FSNode &dir, const Common::String &engineId, const Common::String &gameId, bool recursive) {
 	int count = 0;
+	// ScummVM Duo: which folder is being looked at, for the frontend's log
+	printf("Looking in %s\n", dir.getPath().toString(Common::Path::kNativeSeparator).c_str());
+	fflush(stdout);
 	DetectedGames list = getGameList(dir);
 	for (const auto &v : list) {
 		if ((v.engineId != engineId || v.gameId != gameId)

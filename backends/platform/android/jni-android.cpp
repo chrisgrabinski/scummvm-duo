@@ -915,6 +915,14 @@ jint JNI::main(JNIEnv *env, jobject self, jobjectArray args) {
 
 	char *argv[MAX_NARGS];
 
+	// ScummVM Duo: ScummVM's console output (for example what --add finds) goes
+	// to a file the frontend names, as Android drops stdout
+	{
+		const char *out = getenv("SCUMMVMDUO_STDOUT");
+		if (out && *out && freopen(out, "w", stdout))
+			setvbuf(stdout, nullptr, _IOLBF, 0);
+	}
+
 	// note use in cleanup loop below
 	int nargs;
 

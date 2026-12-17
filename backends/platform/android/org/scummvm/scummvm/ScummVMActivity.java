@@ -131,6 +131,16 @@ public class ScummVMActivity extends Activity {
 			((ViewGroup)_addingOverlay.getParent()).removeView(_addingOverlay);
 			_addingOverlay = null;
 		}
+		// The console output of --add, for the library (what was added) and for debugging
+		try {
+			final java.io.File dir = getExternalFilesDir(null);
+			if (adding && dir != null)
+				android.system.Os.setenv("SCUMMVMDUO_STDOUT", new java.io.File(dir, "add-folder.log").getPath(), true);
+			else
+				android.system.Os.unsetenv("SCUMMVMDUO_STDOUT");
+		} catch (android.system.ErrnoException e) {
+			Log.w(ScummVM.LOG_TAG, "Could not set the add-folder log", e);
+		}
 		if (!adding)
 			return;
 		final float dp = getResources().getDisplayMetrics().density;
