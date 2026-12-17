@@ -843,6 +843,8 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 	// The game shows its arrows only when it has more items than slots
 	if ((int)items.size() > inv->numSlots)
 		captureSplitArrows(*inv);
+	if (!_splitArrowsFromGame)
+		makeSplitArrows();
 
 #ifdef __ANDROID__
 	{
@@ -872,7 +874,7 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 	uint32 palette = 0;
 	for (int i = 0; i < 768; i++)
 		palette = palette * 31 + _currentPalette[i];
-	Common::String sig = Common::String::format("%d|%d|%u|%u|%u|", ego, _currentRoom, palette, _splitEmptySlot.size(), _splitArrows[1].size());
+	Common::String sig = Common::String::format("%d|%d|%u|%u|%u|%d|", ego, _currentRoom, palette, _splitEmptySlot.size(), _splitArrows[1].size(), _splitArrowsFromGame);
 	for (int i = 0; i < inv->numSlots; i++) {
 		const int slot = getVerbSlot(inv->firstVerb + i, 0);
 		sig += Common::String::format("%d,", slot ? _verbs[slot].imgindex : -1);
@@ -905,6 +907,31 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 		}
 	}
 	return true;
+}
+
+// Simple arrows in the brightest color of the palette, for the grid to scroll
+// with when the game's own are not known (yet)
+void ScummEngine::makeSplitArrows() {
+	int bright = 0, best = -1;
+	for (int i = 0; i < 256; i++) {
+		const int l = _currentPalette[i * 3] + _currentPalette[i * 3 + 1] + _currentPalette[i * 3 + 2];
+		if (l > best) {
+			best = l;
+			bright = i;
+		}
+	}
+	const int w = 17, h = 12;
+	for (int a = 0; a < 2; a++) {
+		_splitArrowW[a] = w;
+		_splitArrowH[a] = h;
+		_splitArrows[a].resize(w * h);
+		for (int y = 0; y < h; y++) {
+			const int row = a == 0 ? y : h - 1 - y; // Pointing up, or down
+			const int half = row * (w / 2) / (h - 1);
+			for (int x = 0; x < w; x++)
+				_splitArrows[a][y * w + x] = ABS(x - w / 2) <= half ? bright : 0;
+		}
+	}
 }
 
 // Keeps the look of the two arrows next to the game's slots, when it shows them:
@@ -963,6 +990,7 @@ void ScummEngine::captureSplitArrows(const SplitInventory &inv) {
 	if (r0.top > r1.top)
 		SWAP(found[0], found[1]);
 
+	_splitArrowsFromGame = true;
 	_splitArrowVerb[0] = _verbs[found[0]].verbid;
 	_splitArrowVerb[1] = _verbs[found[1]].verbid;
 

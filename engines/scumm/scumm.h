@@ -1462,6 +1462,8 @@ protected:
 	Common::Array<byte> _splitArrows[2];  // The look of the game's arrows that scroll its slots (up, down)
 	int _splitArrowW[2] = {0, 0}, _splitArrowH[2] = {0, 0};
 	int _splitArrowVerb[2] = {0, 0};      // Their verb ids
+	bool _splitArrowsFromGame = false;    // Else drawn by us, until the game shows its own
+	void makeSplitArrows();
 	void captureSplitArrows(const SplitInventory &inv);
 
 	Common::Array<OSystem::SplitScreenElement> _splitScreenElements;
