@@ -41,6 +41,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -91,12 +96,21 @@ import org.scummvm.scummvm.R
 import org.scummvm.scummvm.SAFFSTree
 import org.scummvm.scummvm.ScummVMActivity
 
-private val Purple = Color(0xFF221A33)
-private val Tile = Color(0xFF342A4A)
-private val TileHigh = Color(0xFF43375E)
-private val Accent = Color(0xFFFFB648)
-private val OnAccent = Color(0xFF221A33)
-private val Muted = Color.White.copy(alpha = 0.6f)
+// The colours of the chosen theme (Themes.kt)
+private val Purple: Color @Composable @ReadOnlyComposable get() = LocalLibraryTheme.current.background
+private val Tile: Color @Composable @ReadOnlyComposable get() = LocalLibraryTheme.current.surface
+private val TileHigh: Color @Composable @ReadOnlyComposable get() = LocalLibraryTheme.current.surfaceHigh
+private val Outline: Color @Composable @ReadOnlyComposable get() = LocalLibraryTheme.current.outline
+private val Accent: Color @Composable @ReadOnlyComposable get() = LocalLibraryTheme.current.accent
+private val OnAccent: Color @Composable @ReadOnlyComposable get() = LocalLibraryTheme.current.onAccent
+private val Ink: Color @Composable @ReadOnlyComposable get() = LocalLibraryTheme.current.text
+private val Muted: Color @Composable @ReadOnlyComposable get() = LocalLibraryTheme.current.muted
+
+/** The base text style of a theme: its colour, and DOTT's shadow in Whacky. */
+private fun LibraryTheme.textStyle(base: TextStyle) = base.copy(
+	color = text,
+	shadow = if (shadow == Color.Transparent) null else Shadow(shadow, Offset(3f, 3f), 0f),
+)
 
 private val Geist = FontFamily(
 	Font(R.font.geist_regular, FontWeight.Normal),
@@ -129,6 +143,8 @@ class LibraryActivity : ComponentActivity() {
 	private var recent by mutableStateOf(emptyList<String>())
 	private var resumes by mutableStateOf(0)
 	private var editing by mutableStateOf<String?>(null)
+	private var theme by mutableStateOf(THEMES.first())
+	private var showSettings by mutableStateOf(false)
 	private val coverBitmaps = mutableStateMapOf<String, Bitmap>()
 	private lateinit var covers: Covers
 	private var coverJob: Job? = null
@@ -141,13 +157,15 @@ class LibraryActivity : ComponentActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		covers = Covers(this)
+		theme = ThemePreference.load(this)
 		setContent {
+			CompositionLocalProvider(LocalLibraryTheme provides theme) {
 			MaterialTheme(
 				colorScheme = darkColorScheme(primary = Accent, onPrimary = OnAccent, background = Purple, surface = Purple),
 				typography = GeistTypography,
 			) {
 				Surface(modifier = Modifier.fillMaxSize(), color = Purple) {
-					ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(color = Color.White)) {
+					ProvideTextStyle(theme.textStyle(MaterialTheme.typography.bodyMedium)) {
 					Library(
 						games = games,
 						recent = recent.mapNotNull { t -> games.find { it.target == t } },
@@ -157,7 +175,11 @@ class LibraryActivity : ComponentActivity() {
 						onAddFolder = { pickFolder.launch(null) },
 						onAdvanced = ::openScummVM,
 						onSettings = { editing = it.target },
+						onAppSettings = { showSettings = true },
 					)
+					if (showSettings)
+						AppSettingsDialog(theme, onTheme = { theme = it; ThemePreference.save(this, it) },
+							onDismiss = { showSettings = false })
 					games.find { it.target == editing }?.let { game ->
 						SettingsDialog(game, covers = coverBitmaps[game.target],
 							onChange = { key, value -> changeSetting(game, key, value) },
@@ -166,6 +188,7 @@ class LibraryActivity : ComponentActivity() {
 					}
 					}
 				}
+			}
 			}
 		}
 	}
@@ -274,6 +297,7 @@ private fun Library(
 	onAddFolder: () -> Unit,
 	onAdvanced: () -> Unit,
 	onSettings: (Game) -> Unit,
+	onAppSettings: () -> Unit,
 ) {
 	var query by remember { mutableStateOf("") }
 	val shown = if (query.isBlank()) games else games.filter {
@@ -299,6 +323,8 @@ private fun Library(
 			PillButton("Add folder", onAddFolder, primary = true)
 			Spacer(Modifier.width(8.dp))
 			PillButton("Advanced", onAdvanced)
+			Spacer(Modifier.width(8.dp))
+			PillButton("Settings", onAppSettings)
 		}
 		Spacer(Modifier.height(18.dp))
 		if (games.isEmpty()) {
@@ -353,7 +379,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
 		onValueChange = onQuery,
 		singleLine = true,
 		interactionSource = interaction,
-		textStyle = TextStyle(fontFamily = Geist, fontSize = 15.sp, color = Color.White),
+		textStyle = LocalLibraryTheme.current.textStyle(TextStyle(fontFamily = Geist, fontSize = 15.sp)),
 		cursorBrush = SolidColor(Accent),
 		keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
 		keyboardActions = KeyboardActions(onSearch = {
@@ -367,7 +393,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
 			.height(HEADER_HEIGHT)
 			.clip(shape)
 			.background(if (focused) TileHigh else Tile, shape)
-			.border(2.dp, if (focused) Accent else Color.Transparent, shape)
+			.border(2.dp, if (focused) Accent else Outline, shape)
 			.onPreviewKeyEvent { event ->
 				if (event.type != KeyEventType.KeyDown)
 					return@onPreviewKeyEvent false
@@ -411,18 +437,18 @@ private fun PillButton(text: String, onClick: () -> Unit, primary: Boolean = fal
 			.height(HEADER_HEIGHT)
 			.clip(shape)
 			.background(fill, shape)
-			.border(2.dp, if (focused) (if (primary) Color.White else Accent) else Color.Transparent, shape)
+			.border(2.dp, if (focused) (if (primary) Ink else Accent) else Outline, shape)
 			.clickable(interactionSource = interaction, indication = null, onClick = onClick)
 			.padding(horizontal = 22.dp),
 		contentAlignment = Alignment.Center,
 	) {
-		Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (primary) OnAccent else Color.White)
+		Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (primary) OnAccent else Ink)
 	}
 }
 
 @Composable
 private fun Heading(text: String) {
-	Text(text, color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp,
+	Text(text, color = LocalLibraryTheme.current.heading, fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp,
 		modifier = Modifier.padding(top = 2.dp))
 }
 
@@ -458,7 +484,7 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
 					modifier = Modifier.padding(12.dp))
 			}
 		}
-		Text(game.title, color = if (focused) Accent else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+		Text(game.title, color = if (focused) Accent else Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
 			maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
 		if (game.subtitle.isNotEmpty())
 			Text(game.subtitle, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -496,7 +522,7 @@ private fun SettingsDialog(game: Game, covers: Bitmap?, onChange: (String, Strin
 				Spacer(Modifier.width(24.dp))
 			}
 			Column(Modifier.weight(1f)) {
-				ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(color = Color.White)) {
+				ProvideTextStyle(LocalLibraryTheme.current.textStyle(MaterialTheme.typography.bodyMedium)) {
 					Text(game.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
 					Text(listOf(game.subtitle, "applies from the next start").filter { it.isNotEmpty() }.joinToString(" · "),
 						fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
@@ -549,5 +575,94 @@ private fun SettingRow(game: Game, setting: Setting, onChange: (String, String?)
 		Text(setting.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
 		Text(if (focused) "‹  ${current.label}  ›" else current.label, fontSize = 15.sp, fontWeight = FontWeight.Medium,
 			color = if (current.value == null) Muted else Accent)
+	}
+}
+
+/** The library's own settings: for now the colour theme. */
+@Composable
+private fun AppSettingsDialog(current: LibraryTheme, onTheme: (LibraryTheme) -> Unit, onDismiss: () -> Unit) {
+	val first = remember { FocusRequester() }
+	LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+	Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+		Column(
+			modifier = Modifier
+				.width(1040.dp)
+				.clip(RoundedCornerShape(18.dp))
+				.background(Purple)
+				.border(1.dp, TileHigh, RoundedCornerShape(18.dp))
+				.onPreviewKeyEvent { event ->
+					if (event.type == KeyEventType.KeyDown && event.key == Key.ButtonB) {
+						onDismiss()
+						true
+					} else false
+				}
+				.padding(24.dp),
+		) {
+			ProvideTextStyle(current.textStyle(MaterialTheme.typography.bodyMedium)) {
+				Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = LocalLibraryTheme.current.heading)
+				Text("Theme", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Muted,
+					modifier = Modifier.padding(top = 14.dp, bottom = 10.dp))
+				Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+					THEMES.forEachIndexed { i, theme ->
+						ThemeCard(theme, theme.id == current.id, { onTheme(theme) },
+							Modifier.weight(1f).then(if (theme.id == current.id || (i == 0 && THEMES.none { it.id == current.id }))
+								Modifier.focusRequester(first) else Modifier))
+					}
+				}
+				Row(Modifier.padding(top = 20.dp)) {
+					Spacer(Modifier.weight(1f))
+					PillButton("Done", onDismiss, primary = true)
+				}
+			}
+		}
+	}
+}
+
+/** A theme as a small verb panel in its own colours. */
+@Composable
+private fun ThemeCard(theme: LibraryTheme, selected: Boolean, onPick: () -> Unit, modifier: Modifier) {
+	val interaction = remember { MutableInteractionSource() }
+	val focused by interaction.collectIsFocusedAsState()
+	val shape = RoundedCornerShape(12.dp)
+	val frame = when {
+		focused -> LocalLibraryTheme.current.accent
+		selected -> LocalLibraryTheme.current.muted
+		else -> Color.Transparent
+	}
+	Column(modifier = modifier) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.clip(shape)
+				.background(theme.background, shape)
+				.border(3.dp, frame, shape)
+				.clickable(interactionSource = interaction, indication = null, onClick = onPick)
+				.padding(14.dp),
+		) {
+			ProvideTextStyle(theme.textStyle(TextStyle(fontFamily = Geist, fontSize = 14.sp))) {
+				Text("Walk to", color = theme.heading, fontSize = 13.sp)
+				Spacer(Modifier.height(8.dp))
+				for (row in listOf(listOf("Give", "Pick up"), listOf("Open", "Look at"))) {
+					Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+						for (verb in row)
+							Box(
+								Modifier.weight(1f).height(30.dp)
+									.background(theme.surface, RoundedCornerShape(4.dp))
+									.border(1.dp, theme.outline, RoundedCornerShape(4.dp)),
+								contentAlignment = Alignment.Center,
+							) { Text(verb, fontWeight = FontWeight.Medium) }
+					}
+				}
+				Text("whip · grail diary", color = theme.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+				Spacer(Modifier.height(10.dp))
+				Box(Modifier.background(theme.accent, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp)) {
+					Text("Play", color = theme.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+						style = LocalTextStyle.current.copy(shadow = null))
+				}
+			}
+		}
+		Text((if (selected) "✓ " else "") + theme.name, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+			color = if (focused) Accent else Ink, modifier = Modifier.padding(top = 8.dp))
+		Text(theme.inspiredBy, fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
 	}
 }
