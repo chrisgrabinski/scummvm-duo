@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -52,10 +53,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -217,6 +226,8 @@ private fun Library(
 	var query by remember { mutableStateOf("") }
 	val shown = if (query.isBlank()) games else games.filter { it.description.contains(query.trim(), ignoreCase = true) }
 	val firstTile = remember { FocusRequester() }
+	val focusManager = LocalFocusManager.current
+	val keyboard = LocalSoftwareKeyboardController.current
 	// Back from a game, the library starts at the top again, with the recent games
 	val gridState = remember(resumes) { LazyGridState() }
 	val showRecent = query.isBlank() && recent.isNotEmpty()
@@ -237,7 +248,30 @@ private fun Library(
 				placeholder = { Text("Search") },
 				singleLine = true,
 				keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-				modifier = Modifier.weight(1f),
+				keyboardActions = KeyboardActions(onSearch = {
+					keyboard?.hide()
+					focusManager.moveFocus(FocusDirection.Down)
+				}),
+				// With a controller the field is a stop on the way, not a trap: A opens
+				// the on-screen keyboard (Android hides it while a controller is in use),
+				// D-pad down and B go back to the games, left and right leave an empty field
+				modifier = Modifier.weight(1f).onPreviewKeyEvent { event ->
+					if (event.type != KeyEventType.KeyDown)
+						return@onPreviewKeyEvent false
+					when (event.key) {
+						Key.DirectionDown, Key.Back, Key.Escape -> {
+							keyboard?.hide()
+							focusManager.moveFocus(FocusDirection.Down)
+						}
+						Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+							keyboard?.show()
+							true
+						}
+						Key.DirectionLeft -> query.isEmpty() && focusManager.moveFocus(FocusDirection.Left)
+						Key.DirectionRight -> query.isEmpty() && focusManager.moveFocus(FocusDirection.Right)
+						else -> false
+					}
+				},
 			)
 			Spacer(Modifier.width(24.dp))
 			Button(onClick = onAddFolder) { Text("Add folder") }
