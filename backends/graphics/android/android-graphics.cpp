@@ -220,6 +220,12 @@ void AndroidGraphicsManager::hideOverlay() {
 	}
 
 	OpenGL::OpenGLGraphicsManager::hideOverlay();
+
+	// The game areas may have been recalculated without the split while the
+	// overlay was shown (the split is off in the GUI): taps would else stay
+	// limited to the upper area
+	if (_splitScreenActive)
+		recalculateDisplayAreas();
 }
 
 bool AndroidGraphicsManager::hasFeature(OSystem::Feature f) const {
