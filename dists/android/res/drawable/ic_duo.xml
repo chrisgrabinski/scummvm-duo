@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ScummVM Duo launcher icon (foreground) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFF2A33A" android:pathData="M34,20H74A7,7 0,0 1,81,27V81A7,7 0,0 1,74,88H34A7,7 0,0 1,27,81V27A7,7 0,0 1,34,20Z" />
+    <path android:fillColor="#FFC97F1E" android:pathData="M27,54H81V57H27Z" />
+    <path android:fillColor="#FF5EC3E6" android:pathData="M33,24H75A2,2 0,0 1,77,26V49A2,2 0,0 1,75,51H33A2,2 0,0 1,31,49V26A2,2 0,0 1,33,24Z" />
+    <path android:fillColor="#FFFFE27A" android:pathData="M63,32A4,4 0,1 1,71,32A4,4 0,1 1,63,32Z" />
+    <path android:fillColor="#FF2E8B57" android:pathData="M31,51V45Q44,37 57,45Q67,40 77,43V51Z" />
+    <path android:fillColor="#FF1E1833" android:pathData="M36,60H72A2,2 0,0 1,74,62V82A2,2 0,0 1,72,84H36A2,2 0,0 1,34,82V62A2,2 0,0 1,36,60Z" />
+    <path android:fillColor="#FFE8E0FF" android:pathData="M38,64H51A1,1 0,0 1,52,65V67A1,1 0,0 1,51,68H38A1,1 0,0 1,37,67V65A1,1 0,0 1,38,64Z" />
+    <path android:fillColor="#FFE8E0FF" android:pathData="M57,64H70A1,1 0,0 1,71,65V67A1,1 0,0 1,70,68H57A1,1 0,0 1,56,67V65A1,1 0,0 1,57,64Z" />
+    <path android:fillColor="#FFE8E0FF" android:pathData="M38,70H51A1,1 0,0 1,52,71V73A1,1 0,0 1,51,74H38A1,1 0,0 1,37,73V71A1,1 0,0 1,38,70Z" />
+    <path android:fillColor="#FFE8E0FF" android:pathData="M57,70H70A1,1 0,0 1,71,71V73A1,1 0,0 1,70,74H57A1,1 0,0 1,56,73V71A1,1 0,0 1,57,70Z" />
+    <path android:fillColor="#FFE8E0FF" android:pathData="M38,76H51A1,1 0,0 1,52,77V79A1,1 0,0 1,51,80H38A1,1 0,0 1,37,79V77A1,1 0,0 1,38,76Z" />
+    <path android:fillColor="#FFE8E0FF" android:pathData="M57,76H70A1,1 0,0 1,71,77V79A1,1 0,0 1,70,80H57A1,1 0,0 1,56,79V77A1,1 0,0 1,57,76Z" />
+</vector>
