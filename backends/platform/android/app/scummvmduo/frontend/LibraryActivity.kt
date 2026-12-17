@@ -95,6 +95,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.scummvm.scummvm.BuildConfig
 import org.scummvm.scummvm.R
 import org.scummvm.scummvm.SAFFSTree
 import org.scummvm.scummvm.ScummVMActivity
@@ -144,6 +145,10 @@ private const val COVER_ASPECT = 500f / 628f
 class LibraryActivity : ComponentActivity() {
 	private var games by mutableStateOf(emptyList<Game>())
 	private var recent by mutableStateOf(emptyList<String>())
+	private var favourites by mutableStateOf(emptySet<String>())
+	/** The About section's update check: what it says, and the release page when there is a newer one. */
+	private var updateStatus by mutableStateOf<String?>(null)
+	private var updateUrl by mutableStateOf<String?>(null)
 	private var resumes by mutableStateOf(0)
 	private var editing by mutableStateOf<String?>(null)
 	private var theme by mutableStateOf(THEMES.first())
@@ -176,6 +181,8 @@ class LibraryActivity : ComponentActivity() {
 					Library(
 						games = games,
 						recent = recent.mapNotNull { t -> games.find { it.target == t } },
+						favourites = favourites,
+						onFavourite = ::toggleFavourite,
 						resumes = resumes,
 						covers = coverBitmaps,
 						onPlay = ::play,
@@ -194,11 +201,16 @@ class LibraryActivity : ComponentActivity() {
 						AppSettingsDialog(theme, onTheme = { theme = it; ThemePreference.save(this, it) },
 							onAddFolder = { showSettings = false; pickFolder.launch(null) },
 							onAdvanced = { showSettings = false; openScummVM() },
+							updateStatus = updateStatus, updateUrl = updateUrl,
+							onCheckUpdates = ::checkForUpdates,
+							onOpenUrl = { url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
 							onDismiss = { showSettings = false })
 					games.find { it.target == editing }?.let { game ->
 						SettingsDialog(game, covers = coverBitmaps[game.target],
 							onChange = { key, value -> changeSetting(game, key, value) },
 							onReset = { ScummVMIni.update(this, game.target, GAME_SETTINGS.associate { it.key to null }); games = ScummVMIni.readGames(this) },
+							favourite = game.target in favourites,
+							onFavourite = { toggleFavourite(game) },
 							onRemove = {
 								editing = null
 								ScummVMIni.removeGame(this, game.target)
@@ -246,6 +258,7 @@ class LibraryActivity : ComponentActivity() {
 		// ScummVM may have added games, or the user changed them in its own launcher
 		games = ScummVMIni.readGames(this)
 		recent = Recent.load(this)
+		favourites = Favourites.load(this)
 		reportAddedGames()
 		resumes++
 		loadCovers()
@@ -268,6 +281,21 @@ class LibraryActivity : ComponentActivity() {
 				if (covers.fetch(game))
 					withContext(Dispatchers.IO) { covers.load(game) }?.let { coverBitmaps[game.target] = it }
 			}
+		}
+	}
+
+	private fun toggleFavourite(game: Game) {
+		favourites = Favourites.toggle(this, game.target)
+	}
+
+	// Asks GitHub for the latest release of the app and compares it with this build
+	private fun checkForUpdates() {
+		updateStatus = "Checking\u2026"
+		updateUrl = null
+		lifecycleScope.launch {
+			val (status, url) = withContext(Dispatchers.IO) { Updates.check() }
+			updateStatus = status
+			updateUrl = url
 		}
 	}
 
@@ -323,6 +351,63 @@ class LibraryActivity : ComponentActivity() {
 
 private const val KEY_BEFORE_ADD = "before_add"
 
+/** The games marked as favourites, shown first in the library. */
+private object Favourites {
+	private const val KEY = "favourites"
+
+	fun load(context: android.content.Context): Set<String> =
+		context.getSharedPreferences("library", 0).getStringSet(KEY, emptySet())!!.toSet()
+
+	fun toggle(context: android.content.Context, target: String): Set<String> {
+		val now = load(context).let { if (target in it) it - target else it + target }
+		context.getSharedPreferences("library", 0).edit().putStringSet(KEY, now).apply()
+		return now
+	}
+}
+
+/** The update check: the newest release on GitHub against this build's version. */
+private object Updates {
+	const val REPO = "chrisgrabinski/scummvm-duo"
+
+	fun check(): Pair<String, String?> = try {
+		val conn = java.net.URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as java.net.HttpURLConnection
+		conn.connectTimeout = 10000
+		conn.readTimeout = 15000
+		conn.setRequestProperty("Accept", "application/vnd.github+json")
+		conn.setRequestProperty("User-Agent", "ScummVM Duo")
+		try {
+			when (conn.responseCode) {
+				200 -> {
+					val release = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
+					val latest = release.optString("tag_name").removePrefix("v")
+					val url = release.optString("html_url")
+					if (newer(latest, BuildConfig.VERSION_NAME)) "Version $latest is available." to url
+					else "You have the latest version." to null
+				}
+				404 -> "No release has been published yet." to null
+				else -> "GitHub answered ${conn.responseCode}. Try again later." to null
+			}
+		} finally {
+			conn.disconnect()
+		}
+	} catch (e: Exception) {
+		"Couldn't reach GitHub. Check the connection." to null
+	}
+
+	// Compares versions like 0.1.2 number by number; anything after a "-" is ignored
+	private fun newer(a: String, b: String): Boolean {
+		fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+		val x = parts(a)
+		val y = parts(b)
+		for (i in 0 until maxOf(x.size, y.size)) {
+			val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
+			if (d != 0)
+				return d > 0
+		}
+		return false
+	}
+}
+
 /** The games played last, newest first. */
 private object Recent {
 	private const val KEY = "recent"
@@ -347,6 +432,8 @@ private object Recent {
 private fun Library(
 	games: List<Game>,
 	recent: List<Game>,
+	favourites: Set<String>,
+	onFavourite: (Game) -> Unit,
 	resumes: Int,
 	covers: Map<String, Bitmap>,
 	onPlay: (Game) -> Unit,
@@ -361,6 +448,18 @@ private fun Library(
 	// Back from a game, the library starts at the top again, with the recent games
 	val gridState = remember(resumes) { LazyGridState() }
 	val showRecent = query.isBlank() && recent.isNotEmpty()
+	val favouriteGames = if (query.isBlank()) games.filter { it.target in favourites } else emptyList()
+	val sectioned = showRecent || favouriteGames.isNotEmpty()
+	// The first tile of the first section has the focus
+	val firstKey = when {
+		favouriteGames.isNotEmpty() -> "fav:" + favouriteGames.first().target
+		showRecent -> "recent:" + recent.first().target
+		else -> shown.firstOrNull()?.target
+	}
+	@Composable
+	fun tile(game: Game, key: String) = GameTile(game, covers[game.target], onPlay, onSettings,
+		favourite = game.target in favourites, onFavourite = onFavourite,
+		modifier = if (key == firstKey) Modifier.focusRequester(firstTile) else Modifier)
 
 	// The first game has the focus, so the D-pad works without touching the screen
 	LaunchedEffect(resumes, games.isNotEmpty()) {
@@ -390,25 +489,24 @@ private fun Library(
 				verticalArrangement = Arrangement.spacedBy(18.dp),
 				modifier = Modifier.weight(1f),
 			) {
-				// The last games played, then all of them
+				// Favourites, the last games played, then all of them
+				if (favouriteGames.isNotEmpty()) {
+					item(span = { GridItemSpan(maxLineSpan) }) { Heading("Favourites") }
+					items(favouriteGames, key = { "fav:" + it.target }) { game -> tile(game, "fav:" + game.target) }
+				}
 				if (showRecent) {
 					item(span = { GridItemSpan(maxLineSpan) }) { Heading("Recently played") }
-					items(recent.take(COLUMNS), key = { "recent:" + it.target }) { game ->
-						GameTile(game, covers[game.target], onPlay, onSettings,
-							if (game == recent.first()) Modifier.focusRequester(firstTile) else Modifier)
-					}
+					items(recent.take(COLUMNS), key = { "recent:" + it.target }) { game -> tile(game, "recent:" + game.target) }
+				}
+				if (sectioned)
 					item(span = { GridItemSpan(maxLineSpan) }) { Heading("All games") }
-				}
-				items(shown, key = { it.target }) { game ->
-					val first = !showRecent && game == shown.first()
-					GameTile(game, covers[game.target], onPlay, onSettings,
-						if (first) Modifier.focusRequester(firstTile) else Modifier)
-				}
+				items(shown, key = { it.target }) { game -> tile(game, game.target) }
 			}
 		}
 		Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically,
 				modifier = Modifier.padding(top = 8.dp).align(Alignment.End)) {
 			ButtonHint("A", "Play")
+			ButtonHint("X", "Favourite")
 			ButtonHint("Y", "Game settings (or hold)")
 			ButtonHint("B", "Back")
 		}
@@ -531,7 +629,7 @@ private fun Heading(text: String) {
 
 @Composable
 private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSettings: (Game) -> Unit,
-		modifier: Modifier = Modifier) {
+		favourite: Boolean = false, onFavourite: (Game) -> Unit = {}, modifier: Modifier = Modifier) {
 	val interaction = remember { MutableInteractionSource() }
 	val focused by interaction.collectIsFocusedAsState()
 	val shape = RoundedCornerShape(10.dp)
@@ -544,10 +642,13 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
 				.background(Tile, shape)
 				.border(if (focused) 4.dp else 0.dp, if (focused) Accent else Color.Transparent, shape)
 				.onPreviewKeyEvent { event ->
-					if (event.type == KeyEventType.KeyDown && (event.key == Key.ButtonY || event.key == Key.Menu)) {
-						onSettings(game)
-						true
-					} else false
+					if (event.type != KeyEventType.KeyDown)
+						false
+					else when (event.key) {
+						Key.ButtonY, Key.Menu -> { onSettings(game); true }
+						Key.ButtonX -> { onFavourite(game); true }
+						else -> false
+					}
 				}
 				.combinedClickable(interactionSource = interaction, indication = null,
 					onLongClick = { onSettings(game) }) { onPlay(game) },
@@ -563,6 +664,11 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
 				Text(game.title, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
 					modifier = Modifier.padding(12.dp))
 			}
+			if (favourite)
+				Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp).background(Purple.copy(alpha = 0.85f), CircleShape),
+						contentAlignment = Alignment.Center) {
+					Icon(Lucide.StarFilled, contentDescription = "Favourite", tint = Accent, modifier = Modifier.size(18.dp))
+				}
 		}
 		Text(game.title, color = (if (focused) Accent else Ink).copy(alpha = if (game.supported) 1f else 0.5f),
 			fontSize = 14.sp, fontWeight = FontWeight.Medium,
@@ -581,6 +687,7 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
  */
 @Composable
 private fun SettingsDialog(game: Game, covers: Bitmap?, onChange: (String, String?) -> Unit,
+		favourite: Boolean, onFavourite: () -> Unit,
 		onReset: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
 	// Removing asks once more: the first press turns the button into a confirmation
 	var confirmRemove by remember { mutableStateOf(false) }
@@ -622,6 +729,8 @@ private fun SettingsDialog(game: Game, covers: Bitmap?, onChange: (String, Strin
 						}
 					}
 					Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+						PillButton(if (favourite) "Favourite" else "Add to favourites", onFavourite,
+							icon = if (favourite) Lucide.StarFilled else Lucide.Star)
 						PillButton(if (confirmRemove) "Remove it: the files stay" else "Remove from library",
 							{ if (confirmRemove) onRemove() else confirmRemove = true },
 							primary = confirmRemove, icon = Lucide.Trash,
@@ -675,7 +784,8 @@ private fun SettingRow(game: Game, setting: Setting, onChange: (String, String?)
 /** The library's own settings: for now the colour theme. */
 @Composable
 private fun AppSettingsDialog(current: LibraryTheme, onTheme: (LibraryTheme) -> Unit, onAddFolder: () -> Unit,
-		onAdvanced: () -> Unit, onDismiss: () -> Unit) {
+		onAdvanced: () -> Unit, updateStatus: String?, updateUrl: String?, onCheckUpdates: () -> Unit,
+		onOpenUrl: (String) -> Unit, onDismiss: () -> Unit) {
 	val first = remember { FocusRequester() }
 	LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 	Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -691,6 +801,8 @@ private fun AppSettingsDialog(current: LibraryTheme, onTheme: (LibraryTheme) -> 
 						true
 					} else false
 				}
+				.heightIn(max = 1000.dp)
+				.verticalScroll(rememberScrollState())
 				.padding(24.dp),
 		) {
 			ProvideTextStyle(current.textStyle(MaterialTheme.typography.bodyMedium)) {
@@ -709,6 +821,20 @@ private fun AppSettingsDialog(current: LibraryTheme, onTheme: (LibraryTheme) -> 
 							Modifier.weight(1f).then(if (theme.id == current.id || (i == 0 && THEMES.none { it.id == current.id }))
 								Modifier.focusRequester(first) else Modifier))
 					}
+				}
+				Text("About", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Muted,
+					modifier = Modifier.padding(top = 22.dp, bottom = 10.dp))
+				Text("ScummVM Duo ${BuildConfig.VERSION_NAME}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+				Text("An unofficial ScummVM for dual-screen handhelds, based on ScummVM 2026.4.0. GPL-3.0. " +
+					"Box art from NeoAssets, icons from Lucide, type in Geist.", fontSize = 13.sp, color = Muted, lineHeight = 19.sp,
+					modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+				Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+					PillButton("Check for updates", onCheckUpdates, icon = Lucide.RefreshCw)
+					if (updateUrl != null)
+						PillButton("Get it", { onOpenUrl(updateUrl) }, primary = true, icon = Lucide.ExternalLink)
+					PillButton("Source code", { onOpenUrl("https://github.com/${Updates.REPO}") }, icon = Lucide.ExternalLink)
+					if (updateStatus != null)
+						Text(updateStatus, fontSize = 14.sp, color = if (updateUrl != null) Accent else Muted)
 				}
 
 			}

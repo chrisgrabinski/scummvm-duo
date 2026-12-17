@@ -14,10 +14,11 @@ import androidx.compose.ui.unit.dp
  * The tint of the Icon that draws them gives their colour.
  */
 object Lucide {
-	private fun icon(name: String, vararg paths: String): ImageVector {
+	private fun icon(name: String, vararg paths: String, filled: Boolean = false): ImageVector {
 		val builder = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
 		for (d in paths)
 			builder.addPath(PathParser().parsePathString(d).toNodes(), stroke = SolidColor(Color.Black),
+				fill = if (filled) SolidColor(Color.Black) else null,
 				strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
 		return builder.build()
 	}
@@ -53,5 +54,23 @@ object Lucide {
 		"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6",
 		"M3 6h18",
 		"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+	) }
+	val Star by lazy { icon("star", "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z") }
+	val StarFilled by lazy { icon("star-filled", "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z", filled = true) }
+	val Info by lazy { icon("info",
+		"M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0",
+		"M12 16v-4",
+		"M12 8h.01",
+	) }
+	val RefreshCw by lazy { icon("refresh-cw",
+		"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",
+		"M21 3v5h-5",
+		"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16",
+		"M8 16H3v5",
+	) }
+	val ExternalLink by lazy { icon("external-link",
+		"M15 3h6v6",
+		"M10 14 21 3",
+		"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
 	) }
 }

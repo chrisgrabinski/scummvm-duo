@@ -149,6 +149,27 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			_scummvm.setLowerSurface(null, 0, 0);
 		}
 
+		// A touch is held back until it is clear what it is: a tap (left click), a drag
+		// (left button held), or a long press, which is the right click, as in the games'
+		// verb coins and default actions
+		private final long LONG_PRESS_MS = 450;
+		private final android.os.Handler _handler = new android.os.Handler(android.os.Looper.getMainLooper());
+		private float _downX, _downY;
+		private int _lastX, _lastY;
+		private boolean _pressSent, _rightPress;
+		private View _touchView;
+
+		private final Runnable _longPress = new Runnable() {
+			@Override
+			public void run() {
+				_pressSent = true;
+				_rightPress = true;
+				if (_touchView != null)
+					_touchView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+				_scummvm.pushEvent(ScummVMEvents.JE_RMB_DOWN, _lastX, _lastY, 0, 0, 0, 0);
+			}
+		};
+
 		@Override
 		public boolean onTouch(View v, MotionEvent e) {
 			final int mainWidth = _mainSize.getMainWidth(), mainHeight = _mainSize.getMainHeight();
@@ -157,17 +178,43 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			// The lower area is laid out below the main window, scaled to its width
 			final int x = (int) (e.getX() * mainWidth / _width);
 			final int y = mainHeight + (int) (e.getY() * mainWidth / _width);
+			_lastX = x;
+			_lastY = y;
+			final float slop = 12 * v.getResources().getDisplayMetrics().density;
 			switch (e.getActionMasked()) {
 			case MotionEvent.ACTION_DOWN:
+				_touchView = v;
+				_downX = e.getX();
+				_downY = e.getY();
+				_pressSent = false;
+				_rightPress = false;
 				_scummvm.pushEvent(ScummVMEvents.JE_MOUSE_MOVE, x, y, 0, 0, 0, 0);
-				_scummvm.pushEvent(ScummVMEvents.JE_LMB_DOWN, x, y, 0, 0, 0, 0);
+				_handler.postDelayed(_longPress, LONG_PRESS_MS);
 				break;
 			case MotionEvent.ACTION_MOVE:
 				_scummvm.pushEvent(ScummVMEvents.JE_MOUSE_MOVE, x, y, 0, 0, 0, 0);
+				if (!_pressSent && Math.hypot(e.getX() - _downX, e.getY() - _downY) > slop) {
+					// A drag: the left button goes down where it started
+					_handler.removeCallbacks(_longPress);
+					_pressSent = true;
+					_scummvm.pushEvent(ScummVMEvents.JE_LMB_DOWN, x, y, 0, 0, 0, 0);
+				}
 				break;
 			case MotionEvent.ACTION_UP:
+				_handler.removeCallbacks(_longPress);
+				if (!_pressSent) {
+					_scummvm.pushEvent(ScummVMEvents.JE_LMB_DOWN, x, y, 0, 0, 0, 0);
+					_scummvm.pushEvent(ScummVMEvents.JE_LMB_UP, x, y, 0, 0, 0, 0);
+				} else {
+					_scummvm.pushEvent(_rightPress ? ScummVMEvents.JE_RMB_UP : ScummVMEvents.JE_LMB_UP, x, y, 0, 0, 0, 0);
+				}
+				_pressSent = false;
+				break;
 			case MotionEvent.ACTION_CANCEL:
-				_scummvm.pushEvent(ScummVMEvents.JE_LMB_UP, x, y, 0, 0, 0, 0);
+				_handler.removeCallbacks(_longPress);
+				if (_pressSent)
+					_scummvm.pushEvent(_rightPress ? ScummVMEvents.JE_RMB_UP : ScummVMEvents.JE_LMB_UP, x, y, 0, 0, 0, 0);
+				_pressSent = false;
 				break;
 			default:
 				break;

@@ -146,6 +146,14 @@ android {
     lint {
         abortOnError = false
     }
+    // ScummVM Duo: native libraries compressed in the APK, which is then about half
+    // the size; Android unpacks them once at install
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
