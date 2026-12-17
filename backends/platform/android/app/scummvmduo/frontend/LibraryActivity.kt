@@ -36,10 +36,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -77,12 +74,48 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Typography
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import org.scummvm.scummvm.R
 import org.scummvm.scummvm.SAFFSTree
 import org.scummvm.scummvm.ScummVMActivity
 
-private val Purple = Color(0xFF2B2140)
-private val Tile = Color(0xFF3D3058)
+private val Purple = Color(0xFF221A33)
+private val Tile = Color(0xFF342A4A)
+private val TileHigh = Color(0xFF43375E)
 private val Accent = Color(0xFFFFB648)
+private val OnAccent = Color(0xFF221A33)
+private val Muted = Color.White.copy(alpha = 0.6f)
+
+private val Geist = FontFamily(
+	Font(R.font.geist_regular, FontWeight.Normal),
+	Font(R.font.geist_medium, FontWeight.Medium),
+	Font(R.font.geist_semibold, FontWeight.SemiBold),
+	Font(R.font.geist_bold, FontWeight.Bold),
+)
+
+/** Material's type scale, all in Geist. */
+private val GeistTypography = Typography().run {
+	fun TextStyle.geist() = copy(fontFamily = Geist)
+	Typography(
+		displayLarge = displayLarge.geist(), displayMedium = displayMedium.geist(), displaySmall = displaySmall.geist(),
+		headlineLarge = headlineLarge.geist(), headlineMedium = headlineMedium.geist(), headlineSmall = headlineSmall.geist(),
+		titleLarge = titleLarge.geist(), titleMedium = titleMedium.geist(), titleSmall = titleSmall.geist(),
+		bodyLarge = bodyLarge.geist(), bodyMedium = bodyMedium.geist(), bodySmall = bodySmall.geist(),
+		labelLarge = labelLarge.geist(), labelMedium = labelMedium.geist(), labelSmall = labelSmall.geist(),
+	)
+}
 
 /** The box covers are about 4:5. */
 private const val COVER_ASPECT = 500f / 628f
@@ -95,6 +128,7 @@ class LibraryActivity : ComponentActivity() {
 	private var games by mutableStateOf(emptyList<Game>())
 	private var recent by mutableStateOf(emptyList<String>())
 	private var resumes by mutableStateOf(0)
+	private var editing by mutableStateOf<String?>(null)
 	private val coverBitmaps = mutableStateMapOf<String, Bitmap>()
 	private lateinit var covers: Covers
 	private var coverJob: Job? = null
@@ -108,8 +142,12 @@ class LibraryActivity : ComponentActivity() {
 		super.onCreate(savedInstanceState)
 		covers = Covers(this)
 		setContent {
-			MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Purple, surface = Purple)) {
+			MaterialTheme(
+				colorScheme = darkColorScheme(primary = Accent, onPrimary = OnAccent, background = Purple, surface = Purple),
+				typography = GeistTypography,
+			) {
 				Surface(modifier = Modifier.fillMaxSize(), color = Purple) {
+					ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(color = Color.White)) {
 					Library(
 						games = games,
 						recent = recent.mapNotNull { t -> games.find { it.target == t } },
@@ -118,7 +156,15 @@ class LibraryActivity : ComponentActivity() {
 						onPlay = ::play,
 						onAddFolder = { pickFolder.launch(null) },
 						onAdvanced = ::openScummVM,
+						onSettings = { editing = it.target },
 					)
+					games.find { it.target == editing }?.let { game ->
+						SettingsDialog(game, covers = coverBitmaps[game.target],
+							onChange = { key, value -> changeSetting(game, key, value) },
+							onReset = { ScummVMIni.update(this, game.target, GAME_SETTINGS.associate { it.key to null }); games = ScummVMIni.readGames(this) },
+							onDismiss = { editing = null })
+					}
+					}
 				}
 			}
 		}
@@ -179,6 +225,11 @@ class LibraryActivity : ComponentActivity() {
 		}
 	}
 
+	private fun changeSetting(game: Game, key: String, value: String?) {
+		ScummVMIni.update(this, game.target, mapOf(key to value))
+		games = ScummVMIni.readGames(this)
+	}
+
 	private fun play(game: Game) {
 		Recent.add(this, game.target)
 		startActivity(Intent(this, ScummVMActivity::class.java).setData(Uri.parse("scummvm:" + game.target)))
@@ -222,12 +273,13 @@ private fun Library(
 	onPlay: (Game) -> Unit,
 	onAddFolder: () -> Unit,
 	onAdvanced: () -> Unit,
+	onSettings: (Game) -> Unit,
 ) {
 	var query by remember { mutableStateOf("") }
-	val shown = if (query.isBlank()) games else games.filter { it.description.contains(query.trim(), ignoreCase = true) }
+	val shown = if (query.isBlank()) games else games.filter {
+		it.description.contains(query.trim(), ignoreCase = true) || it.subtitle.contains(query.trim(), ignoreCase = true)
+	}
 	val firstTile = remember { FocusRequester() }
-	val focusManager = LocalFocusManager.current
-	val keyboard = LocalSoftwareKeyboardController.current
 	// Back from a game, the library starts at the top again, with the recent games
 	val gridState = remember(resumes) { LazyGridState() }
 	val showRecent = query.isBlank() && recent.isNotEmpty()
@@ -238,89 +290,145 @@ private fun Library(
 			runCatching { firstTile.requestFocus() }
 	}
 
-	Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
-		Row(verticalAlignment = Alignment.CenterVertically) {
-			Text("ScummVM Duo", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
-			Spacer(Modifier.width(24.dp))
-			OutlinedTextField(
-				value = query,
-				onValueChange = { query = it },
-				placeholder = { Text("Search") },
-				singleLine = true,
-				keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-				keyboardActions = KeyboardActions(onSearch = {
-					keyboard?.hide()
-					focusManager.moveFocus(FocusDirection.Down)
-				}),
-				// With a controller the field is a stop on the way, not a trap: A opens
-				// the on-screen keyboard (Android hides it while a controller is in use),
-				// D-pad down and B go back to the games, left and right leave an empty field
-				modifier = Modifier.weight(1f).onPreviewKeyEvent { event ->
-					if (event.type != KeyEventType.KeyDown)
-						return@onPreviewKeyEvent false
-					when (event.key) {
-						Key.DirectionDown, Key.Back, Key.Escape -> {
-							keyboard?.hide()
-							focusManager.moveFocus(FocusDirection.Down)
-						}
-						Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-							keyboard?.show()
-							true
-						}
-						Key.DirectionLeft -> query.isEmpty() && focusManager.moveFocus(FocusDirection.Left)
-						Key.DirectionRight -> query.isEmpty() && focusManager.moveFocus(FocusDirection.Right)
-						else -> false
-					}
-				},
-			)
-			Spacer(Modifier.width(24.dp))
-			Button(onClick = onAddFolder) { Text("Add folder") }
+	Column(modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 18.dp)) {
+		Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(HEADER_HEIGHT)) {
+			Text("ScummVM Duo", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
+			Spacer(Modifier.width(28.dp))
+			SearchField(query, { query = it }, Modifier.weight(1f))
 			Spacer(Modifier.width(12.dp))
-			OutlinedButton(onClick = onAdvanced) { Text("Advanced") }
+			PillButton("Add folder", onAddFolder, primary = true)
+			Spacer(Modifier.width(8.dp))
+			PillButton("Advanced", onAdvanced)
 		}
-		Spacer(Modifier.height(16.dp))
+		Spacer(Modifier.height(18.dp))
 		if (games.isEmpty()) {
-			Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-				Text("No games yet. Add the folder your games are in.", color = Color.White, fontSize = 18.sp)
+			Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+				Text("No games yet. Add the folder your games are in.", fontSize = 18.sp)
 			}
-			return@Column
-		}
-		LazyVerticalGrid(
-			state = gridState,
-			columns = GridCells.Fixed(COLUMNS),
-			contentPadding = PaddingValues(bottom = 24.dp),
-			horizontalArrangement = Arrangement.spacedBy(14.dp),
-			verticalArrangement = Arrangement.spacedBy(14.dp),
-		) {
-			// The last games played, then all of them
-			if (showRecent) {
-				item(span = { GridItemSpan(maxLineSpan) }) { Heading("Recently played") }
-				items(recent.take(COLUMNS), key = { "recent:" + it.target }) { game ->
-					GameTile(game, covers[game.target], onPlay,
-						if (game == recent.first()) Modifier.focusRequester(firstTile) else Modifier)
+		} else {
+			LazyVerticalGrid(
+				state = gridState,
+				columns = GridCells.Fixed(COLUMNS),
+				contentPadding = PaddingValues(bottom = 16.dp),
+				horizontalArrangement = Arrangement.spacedBy(16.dp),
+				verticalArrangement = Arrangement.spacedBy(18.dp),
+				modifier = Modifier.weight(1f),
+			) {
+				// The last games played, then all of them
+				if (showRecent) {
+					item(span = { GridItemSpan(maxLineSpan) }) { Heading("Recently played") }
+					items(recent.take(COLUMNS), key = { "recent:" + it.target }) { game ->
+						GameTile(game, covers[game.target], onPlay, onSettings,
+							if (game == recent.first()) Modifier.focusRequester(firstTile) else Modifier)
+					}
+					item(span = { GridItemSpan(maxLineSpan) }) { Heading("All games") }
 				}
-				item(span = { GridItemSpan(maxLineSpan) }) { Heading("All games") }
-			}
-			items(shown, key = { it.target }) { game ->
-				val first = !showRecent && game == shown.first()
-				GameTile(game, covers[game.target], onPlay,
-					if (first) Modifier.focusRequester(firstTile) else Modifier)
+				items(shown, key = { it.target }) { game ->
+					val first = !showRecent && game == shown.first()
+					GameTile(game, covers[game.target], onPlay, onSettings,
+						if (first) Modifier.focusRequester(firstTile) else Modifier)
+				}
 			}
 		}
+		Text("A  Play     Y / hold  Game settings     B  Back", fontSize = 12.sp, color = Muted,
+			modifier = Modifier.padding(top = 8.dp).align(Alignment.End))
 	}
 }
 
 /** Tiles in a row: the recent games are one row of them. */
 private const val COLUMNS = 6
 
+private val HEADER_HEIGHT = 44.dp
+
+/** The header's search: a pill like the buttons beside it. */
 @Composable
-private fun Heading(text: String) {
-	Text(text, color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-		modifier = Modifier.padding(top = 4.dp))
+private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
+	val focusManager = LocalFocusManager.current
+	val keyboard = LocalSoftwareKeyboardController.current
+	val interaction = remember { MutableInteractionSource() }
+	val focused by interaction.collectIsFocusedAsState()
+	val shape = RoundedCornerShape(50)
+	BasicTextField(
+		value = query,
+		onValueChange = onQuery,
+		singleLine = true,
+		interactionSource = interaction,
+		textStyle = TextStyle(fontFamily = Geist, fontSize = 15.sp, color = Color.White),
+		cursorBrush = SolidColor(Accent),
+		keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+		keyboardActions = KeyboardActions(onSearch = {
+			keyboard?.hide()
+			focusManager.moveFocus(FocusDirection.Down)
+		}),
+		// With a controller the field is a stop on the way, not a trap: A opens
+		// the on-screen keyboard (Android hides it while a controller is in use),
+		// D-pad down and B go back to the games, left and right leave an empty field
+		modifier = modifier
+			.height(HEADER_HEIGHT)
+			.clip(shape)
+			.background(if (focused) TileHigh else Tile, shape)
+			.border(2.dp, if (focused) Accent else Color.Transparent, shape)
+			.onPreviewKeyEvent { event ->
+				if (event.type != KeyEventType.KeyDown)
+					return@onPreviewKeyEvent false
+				when (event.key) {
+					Key.DirectionDown, Key.Back, Key.Escape, Key.ButtonB -> {
+						keyboard?.hide()
+						focusManager.moveFocus(FocusDirection.Down)
+					}
+					Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA -> {
+						keyboard?.show()
+						true
+					}
+					Key.DirectionLeft -> query.isEmpty() && focusManager.moveFocus(FocusDirection.Left)
+					Key.DirectionRight -> query.isEmpty() && focusManager.moveFocus(FocusDirection.Right)
+					else -> false
+				}
+			},
+		decorationBox = { inner ->
+			Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
+				if (query.isEmpty())
+					Text("Search games", fontSize = 15.sp, color = Muted)
+				inner()
+			}
+		},
+	)
+}
+
+/** A header button: filled in the accent colour for the main action, quiet otherwise. */
+@Composable
+private fun PillButton(text: String, onClick: () -> Unit, primary: Boolean = false) {
+	val interaction = remember { MutableInteractionSource() }
+	val focused by interaction.collectIsFocusedAsState()
+	val shape = RoundedCornerShape(50)
+	val fill = when {
+		primary -> Accent
+		focused -> TileHigh
+		else -> Tile
+	}
+	Box(
+		modifier = Modifier
+			.height(HEADER_HEIGHT)
+			.clip(shape)
+			.background(fill, shape)
+			.border(2.dp, if (focused) (if (primary) Color.White else Accent) else Color.Transparent, shape)
+			.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+			.padding(horizontal = 22.dp),
+		contentAlignment = Alignment.Center,
+	) {
+		Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (primary) OnAccent else Color.White)
+	}
 }
 
 @Composable
-private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, modifier: Modifier = Modifier) {
+private fun Heading(text: String) {
+	Text(text, color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp,
+		modifier = Modifier.padding(top = 2.dp))
+}
+
+@Composable
+private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSettings: (Game) -> Unit,
+		modifier: Modifier = Modifier) {
 	val interaction = remember { MutableInteractionSource() }
 	val focused by interaction.collectIsFocusedAsState()
 	val shape = RoundedCornerShape(10.dp)
@@ -332,18 +440,114 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, modifie
 				.clip(shape)
 				.background(Tile, shape)
 				.border(if (focused) 4.dp else 0.dp, if (focused) Accent else Color.Transparent, shape)
-				.clickable(interactionSource = interaction, indication = null) { onPlay(game) },
+				.onPreviewKeyEvent { event ->
+					if (event.type == KeyEventType.KeyDown && (event.key == Key.ButtonY || event.key == Key.Menu)) {
+						onSettings(game)
+						true
+					} else false
+				}
+				.combinedClickable(interactionSource = interaction, indication = null,
+					onLongClick = { onSettings(game) }) { onPlay(game) },
 			contentAlignment = Alignment.Center,
 		) {
 			if (cover != null) {
-				Image(cover.asImageBitmap(), contentDescription = game.description,
+				Image(cover.asImageBitmap(), contentDescription = game.title,
 					contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
 			} else {
-				Text(game.description, color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center,
-					modifier = Modifier.padding(10.dp))
+				Text(game.title, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+					modifier = Modifier.padding(12.dp))
 			}
 		}
-		Text(game.description, color = if (focused) Accent else Color.White, fontSize = 12.sp,
-			maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+		Text(game.title, color = if (focused) Accent else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+			maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+		if (game.subtitle.isNotEmpty())
+			Text(game.subtitle, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+				modifier = Modifier.padding(top = 2.dp))
+	}
+}
+
+/**
+ * A game's settings, written to its section of scummvm.ini as they change. A row
+ * changes with a tap, A, or left and right; B or "Done" closes.
+ */
+@Composable
+private fun SettingsDialog(game: Game, covers: Bitmap?, onChange: (String, String?) -> Unit,
+		onReset: () -> Unit, onDismiss: () -> Unit) {
+	val first = remember { FocusRequester() }
+	LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+	Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+		Row(
+			modifier = Modifier
+				.width(860.dp)
+				.clip(RoundedCornerShape(18.dp))
+				.background(Purple)
+				.border(1.dp, TileHigh, RoundedCornerShape(18.dp))
+				.onPreviewKeyEvent { event ->
+					if (event.type == KeyEventType.KeyDown && event.key == Key.ButtonB) {
+						onDismiss()
+						true
+					} else false
+				}
+				.padding(24.dp),
+		) {
+			if (covers != null) {
+				Image(covers.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
+					modifier = Modifier.width(150.dp).aspectRatio(COVER_ASPECT).clip(RoundedCornerShape(10.dp)))
+				Spacer(Modifier.width(24.dp))
+			}
+			Column(Modifier.weight(1f)) {
+				ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(color = Color.White)) {
+					Text(game.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+					Text(listOf(game.subtitle, "applies from the next start").filter { it.isNotEmpty() }.joinToString(" · "),
+						fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
+					Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+						GAME_SETTINGS.forEachIndexed { i, setting ->
+							SettingRow(game, setting, onChange, if (i == 0) Modifier.focusRequester(first) else Modifier)
+						}
+					}
+					Row(Modifier.padding(top = 18.dp)) {
+						PillButton("Reset to defaults", onReset)
+						Spacer(Modifier.weight(1f))
+						PillButton("Done", onDismiss, primary = true)
+					}
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun SettingRow(game: Game, setting: Setting, onChange: (String, String?) -> Unit, modifier: Modifier) {
+	val interaction = remember { MutableInteractionSource() }
+	val focused by interaction.collectIsFocusedAsState()
+	val current = setting.current(game)
+	val index = setting.choices.indexOf(current)
+	fun step(by: Int) {
+		val next = setting.choices[(index + by + setting.choices.size) % setting.choices.size]
+		onChange(setting.key, next.value)
+	}
+	val shape = RoundedCornerShape(10.dp)
+	Row(
+		verticalAlignment = Alignment.CenterVertically,
+		modifier = modifier
+			.fillMaxWidth()
+			.height(48.dp)
+			.clip(shape)
+			.background(if (focused) TileHigh else Color.Transparent, shape)
+			.onPreviewKeyEvent { event ->
+				if (event.type != KeyEventType.KeyDown)
+					return@onPreviewKeyEvent false
+				when (event.key) {
+					Key.DirectionLeft -> { step(-1); true }
+					Key.DirectionRight -> { step(1); true }
+					else -> false
+				}
+			}
+			.clickable(interactionSource = interaction, indication = null) { step(1) }
+			.padding(horizontal = 14.dp),
+	) {
+		Text(setting.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
+		Text(if (focused) "‹  ${current.label}  ›" else current.label, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+			color = if (current.value == null) Muted else Accent)
 	}
 }

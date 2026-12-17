@@ -17,6 +17,9 @@ along with our theme files:
  * NotoSans-Regular.ttf
  * NotoSansRunic-Regular.ttf
  * SourceCodeVariable-Roman.ttf
+ * geist_regular.ttf, geist_medium.ttf, geist_semibold.ttf, geist_bold.ttf
+   (Geist, Copyright 2026 The Geist Project Authors, https://github.com/vercel/geist-font,
+   in dists/android/res/font/ for the ScummVM Duo library)
 
 Copyright 2010, 2012 Adobe Systems Incorporated (http://www.adobe.com/),
 with Reserved Font Name 'Source'. All Rights Reserved. Source is a

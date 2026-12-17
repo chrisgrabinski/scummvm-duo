@@ -10,7 +10,40 @@ data class Game(
 	val engineId: String,
 	val gameId: String,
 	val path: String,
-)
+	val platform: String = "",
+	val extra: String = "",
+	val settings: Map<String, String> = emptyMap(),
+) {
+	/** The name without ScummVM's "(variant/platform/language)" suffix. */
+	val title: String get() = description.replace(Regex("""\s*\([^()]*\)\s*$"""), "").ifEmpty { description }
+
+	/** What the game runs as, e.g. "DOS · V2" or "FM Towns". */
+	val subtitle: String get() = listOf(platformName(platform), extra).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+/** ScummVM's platform codes (common/platform.cpp) as people know them. */
+fun platformName(code: String): String = when (code.lowercase()) {
+	"" -> ""
+	"pc" -> "DOS"
+	"pc98" -> "PC-98"
+	"windows" -> "Windows"
+	"macintosh" -> "Macintosh"
+	"amiga" -> "Amiga"
+	"atari" -> "Atari ST"
+	"fmtowns" -> "FM Towns"
+	"segacd" -> "Sega CD"
+	"pce" -> "PC Engine"
+	"c64" -> "Commodore 64"
+	"nes" -> "NES"
+	"apple2gs" -> "Apple IIGS"
+	"apple2" -> "Apple II"
+	"3do" -> "3DO"
+	"wii" -> "Wii"
+	"linux" -> "Linux"
+	"ios" -> "iOS"
+	"android" -> "Android"
+	else -> code.replaceFirstChar { it.uppercase() }
+}
 
 /**
  * Reads ScummVM's configuration file, which the engine writes: the frontend
@@ -38,6 +71,47 @@ object ScummVMIni {
 		return sections
 	}
 
+	/**
+	 * Sets (or with null removes) keys of one game's section and writes the file
+	 * back, keeping every other line as it was. ScummVM reads the file again at
+	 * the start of each game, so the change applies from the next start.
+	 */
+	fun update(context: Context, target: String, changes: Map<String, String?>) {
+		val f = file(context)
+		if (!f.exists())
+			return
+		val lines = f.readLines().toMutableList()
+		val header = lines.indexOfFirst { it.trim() == "[$target]" }
+		if (header < 0)
+			return
+		var end = (header + 1 until lines.size).firstOrNull { lines[it].trim().startsWith("[") } ?: lines.size
+		// Keep the blank line between sections after the last key
+		while (end > header + 1 && lines[end - 1].isBlank())
+			end--
+		val pending = changes.toMutableMap()
+		var i = header + 1
+		while (i < end) {
+			val eq = lines[i].indexOf('=')
+			val key = if (eq > 0) lines[i].substring(0, eq).trim() else null
+			if (key != null && pending.containsKey(key)) {
+				val value = pending.remove(key)
+				if (value == null) {
+					lines.removeAt(i)
+					end--
+					continue
+				}
+				lines[i] = "$key=$value"
+			}
+			i++
+		}
+		for ((key, value) in pending)
+			if (value != null)
+				lines.add(end++, "$key=$value")
+		val tmp = File(f.path + ".new")
+		tmp.writeText(lines.joinToString("\n", postfix = "\n"))
+		tmp.renameTo(f)
+	}
+
 	/** The games, sorted by name; empty when ScummVM has not run yet. */
 	fun readGames(context: Context): List<Game> {
 		val f = file(context)
@@ -52,6 +126,9 @@ object ScummVMIni {
 					engineId = keys["engineid"] ?: "",
 					gameId = keys["gameid"] ?: "",
 					path = keys["path"] ?: "",
+					platform = keys["platform"] ?: "",
+					extra = keys["extra"] ?: "",
+					settings = keys,
 				)
 			}
 			.sortedBy { it.description.lowercase() }
