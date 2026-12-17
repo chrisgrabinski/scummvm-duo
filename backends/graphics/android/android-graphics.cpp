@@ -207,6 +207,11 @@ void AndroidGraphicsManager::showOverlay(bool inGUI) {
 	}
 
 	OpenGL::OpenGLGraphicsManager::showOverlay(inGUI);
+
+	// The split is off in the GUI: draw the game behind it in the normal way,
+	// not stretched over the areas of the split (which can reach below the window)
+	if (_splitScreenActive)
+		recalculateDisplayAreas();
 }
 
 void AndroidGraphicsManager::hideOverlay() {
