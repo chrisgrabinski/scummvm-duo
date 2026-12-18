@@ -166,6 +166,16 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			});
 			root.addView(_menu);
 			setContentView(root);
+			// A touch here would otherwise move key focus to this display (Android 10+), and
+			// the controller would no longer reach the game; touches still arrive
+			if (getWindow() != null)
+				getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+		}
+
+		// Should a key arrive here anyway, it goes to the game's window (and the menu)
+		@Override
+		public boolean dispatchKeyEvent(@NonNull android.view.KeyEvent event) {
+			return _activity.dispatchKeyEvent(event);
 		}
 
 		private app.scummvmduo.frontend.InGameMenu _menu;
