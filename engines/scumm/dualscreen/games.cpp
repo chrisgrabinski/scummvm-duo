@@ -20,6 +20,7 @@
  */
 
 #include "scumm/dualscreen/games.h"
+#include "common/str.h"
 #include "scumm/detection.h"
 
 namespace Scumm {
