@@ -195,7 +195,7 @@ fun missingFolder(context: Context, path: String): Boolean {
 		DocumentsContract.isTreeUri(it) && Uri.encode(DocumentsContract.getTreeDocumentId(it)) == parts[0]
 	} ?: run {
 		android.util.Log.w("ScummVMDuo", "missing $path: no access to tree ${parts[0]} (have: " +
-			resolver.persistedUriPermissions.joinToString { Uri.encode(DocumentsContract.getTreeDocumentId(it.uri)) } + ")")
+			resolver.persistedUriPermissions.filter { DocumentsContract.isTreeUri(it.uri) }.joinToString { Uri.encode(DocumentsContract.getTreeDocumentId(it.uri)) } + ")")
 		return true
 	}
 	return try {
