@@ -165,15 +165,6 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			SurfaceView view = new SurfaceView(getContext());
 			view.getHolder().addCallback(this);
 			view.setOnTouchListener(this);
-			// The whole screen, under the system bars too (a strip at the bottom stayed black)
-			if (getWindow() != null) {
-				getWindow().setDecorFitsSystemWindows(false);
-				android.view.WindowInsetsController insets = getWindow().getInsetsController();
-				if (insets != null) {
-					insets.hide(android.view.WindowInsets.Type.systemBars());
-					insets.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-				}
-			}
 			android.widget.FrameLayout root = new android.widget.FrameLayout(getContext());
 			root.addView(view);
 			_menu = new app.scummvmduo.frontend.InGameMenu(getContext(), (command, slot, description) -> {
@@ -182,6 +173,17 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			});
 			root.addView(_menu);
 			setContentView(root);
+			// The whole screen, under the system bars too (a strip at the bottom stayed black).
+			// Only after setContentView: before it the window has no decor view and
+			// getInsetsController() throws.
+			if (getWindow() != null) {
+				getWindow().setDecorFitsSystemWindows(false);
+				android.view.WindowInsetsController insets = getWindow().getDecorView().getWindowInsetsController();
+				if (insets != null) {
+					insets.hide(android.view.WindowInsets.Type.systemBars());
+					insets.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+				}
+			}
 			// A touch here would otherwise move key focus to this display (Android 10+), and
 			// the controller would no longer reach the game; touches still arrive
 			if (getWindow() != null)
