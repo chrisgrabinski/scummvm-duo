@@ -1,6 +1,8 @@
 package app.scummvmduo.frontend
 
 import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
 import java.io.File
 
 /** A game added to ScummVM: a target (section) of scummvm.ini. */
@@ -13,6 +15,8 @@ data class Game(
 	val platform: String = "",
 	val extra: String = "",
 	val settings: Map<String, String> = emptyMap(),
+	/** Its folder is gone, or the app may no longer read it (see [missingFolder]). */
+	val missing: Boolean = false,
 ) {
 	/** The name without ScummVM's "(variant/platform/language)" suffix. */
 	val title: String get() = description.replace(Regex("""\s*\([^()]*\)\s*$"""), "").ifEmpty { description }
@@ -22,6 +26,9 @@ data class Game(
 	 * every engine (detection-full), but the app includes only some engines.
 	 */
 	val supported: Boolean get() = SUPPORTED_ENGINES?.contains(engineId) ?: true
+
+	/** Whether a tap starts it: its engine is in the app and its files are there. */
+	val playable: Boolean get() = supported && !missing
 
 	/** What the game runs as, e.g. "DOS · V2" or "FM Towns". */
 	val subtitle: String get() = listOf(platformName(platform), extra).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -168,5 +175,45 @@ object ScummVMIni {
 				)
 			}
 			.sortedBy { it.description.lowercase() }
+	}
+}
+
+/**
+ * Whether a game's folder can't be found: a folder picked with "Add folder" (/saf/<tree>/...)
+ * that was moved, renamed or is on a removed SD card, or whose access was given up. Other
+ * paths are not checked (the app may not be allowed to look), so they count as there.
+ * Asks the documents provider directly, not SAFFSTree, whose caches the game thread uses.
+ */
+fun missingFolder(context: Context, path: String): Boolean {
+	if (!path.startsWith("/saf/"))
+		return false
+	val parts = path.removePrefix("/saf/").split('/').filter { it.isNotEmpty() && it != "." }
+	if (parts.isEmpty())
+		return false
+	val resolver = context.contentResolver
+	val tree = resolver.persistedUriPermissions.map { it.uri }.firstOrNull {
+		DocumentsContract.isTreeUri(it) && Uri.encode(DocumentsContract.getTreeDocumentId(it)) == parts[0]
+	} ?: return true
+	return try {
+		var docId = DocumentsContract.getTreeDocumentId(tree)
+		for (name in parts.drop(1)) {
+			val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+			val cols = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+			var found: String? = null
+			resolver.query(children, cols, null, null, null)?.use { c ->
+				while (found == null && c.moveToNext()) {
+					if (c.getString(1) == name)
+						found = c.getString(0)
+				}
+			} ?: return false // the provider didn't answer: don't call it missing
+			docId = found ?: return true
+		}
+		false
+	} catch (e: java.io.FileNotFoundException) {
+		true
+	} catch (e: SecurityException) {
+		true
+	} catch (e: Exception) {
+		false
 	}
 }

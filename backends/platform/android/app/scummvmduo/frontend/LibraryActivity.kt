@@ -160,6 +160,10 @@ class LibraryActivity : ComponentActivity() {
 	private var addResult by mutableStateOf<String?>(null)
 	/** A greyed-out game that was tapped: says why it doesn't start. */
 	private var unsupported by mutableStateOf<Game?>(null)
+	/** A game whose folder is gone, tapped; and the targets found so, kept between reloads. */
+	private var notFound by mutableStateOf<Game?>(null)
+	private var missingTargets = emptySet<String>()
+	private var folderJob: Job? = null
 	/** The game asked for while another one is still running, and that one's title. */
 	private var switching by mutableStateOf<Pair<Game, String>?>(null)
 	private val coverBitmaps = mutableStateMapOf<String, Bitmap>()
@@ -211,6 +215,12 @@ class LibraryActivity : ComponentActivity() {
 							onOther = { switching = null; play(game, replaceRunning = true) },
 							onCancel = { switching = null })
 					}
+					notFound?.let { game ->
+						MessageDialog(game.title, "ScummVM Duo can't find this game's files any more: its folder was moved or renamed, " +
+							"or the SD card is out. Add the folder again (Settings → Add folder), or remove this entry: hold its tile, " +
+							"or press Y, then \"Remove from library\". Your saves stay.",
+							onDismiss = { notFound = null })
+					}
 					unsupported?.let { game ->
 						MessageDialog(game.title, "This game runs on ScummVM's \"${game.engineId}\" engine, which ScummVM Duo doesn't include yet. " +
 							"It may be one of ScummVM's unstable engines, which ScummVM leaves out of its Android builds. The game stays in your library.",
@@ -227,14 +237,14 @@ class LibraryActivity : ComponentActivity() {
 					games.find { it.target == editing }?.let { game ->
 						SettingsDialog(game, covers = coverBitmaps[game.target],
 							onChange = { key, value -> changeSetting(game, key, value) },
-							onReset = { ScummVMIni.update(this, game.target, GAME_SETTINGS.associate { it.key to null }); games = ScummVMIni.readGames(this) },
+							onReset = { ScummVMIni.update(this, game.target, GAME_SETTINGS.associate { it.key to null }); reloadGames() },
 							favourite = game.target in favourites,
 							onFavourite = { toggleFavourite(game) },
 							onRemove = {
 								editing = null
 								ScummVMIni.removeGame(this, game.target)
 								Recent.remove(this, game.target)
-								games = ScummVMIni.readGames(this)
+								reloadGames()
 								recent = Recent.load(this)
 							},
 							onDismiss = { editing = null })
@@ -275,7 +285,7 @@ class LibraryActivity : ComponentActivity() {
 		super.onResume()
 		hideSystemBars()
 		// ScummVM may have added games, or the user changed them in its own launcher
-		games = ScummVMIni.readGames(this)
+		reloadGames()
 		recent = Recent.load(this)
 		favourites = Favourites.load(this)
 		reportAddedGames()
@@ -320,10 +330,31 @@ class LibraryActivity : ComponentActivity() {
 
 	private fun changeSetting(game: Game, key: String, value: String?) {
 		ScummVMIni.update(this, game.target, mapOf(key to value))
-		games = ScummVMIni.readGames(this)
+		reloadGames()
+	}
+
+	/** Reads the games again; their folders are looked for in the background (SAF is slow). */
+	private fun reloadGames() {
+		games = ScummVMIni.readGames(this).map { it.copy(missing = it.target in missingTargets) }
+		folderJob?.cancel()
+		val list = games
+		folderJob = lifecycleScope.launch {
+			val missing = withContext(Dispatchers.IO) {
+				list.filter { missingFolder(this@LibraryActivity, it.path) }.map { it.target }.toSet()
+			}
+			if (missing != missingTargets) {
+				missingTargets = missing
+				games = games.map { it.copy(missing = it.target in missing) }
+			}
+		}
 	}
 
 	private fun play(game: Game, replaceRunning: Boolean = false) {
+		if (game.missing) {
+			addResult = null
+			notFound = game
+			return
+		}
 		if (!game.supported) {
 			addResult = null
 			unsupported = game
@@ -699,8 +730,8 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
 				// Games whose engine the app lacks are shown in grey
 				Image(cover.asImageBitmap(), contentDescription = game.title,
 					contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-					colorFilter = if (game.supported) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
-					alpha = if (game.supported) 1f else 0.45f)
+					colorFilter = if (game.playable) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+					alpha = if (game.playable) 1f else 0.45f)
 			} else {
 				Text(game.title, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
 					modifier = Modifier.padding(12.dp))
@@ -711,11 +742,14 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
 					Icon(Lucide.StarFilled, contentDescription = "Favourite", tint = Accent, modifier = Modifier.size(18.dp))
 				}
 		}
-		Text(game.title, color = (if (focused) Accent else Ink).copy(alpha = if (game.supported) 1f else 0.5f),
+		Text(game.title, color = (if (focused) Accent else Ink).copy(alpha = if (game.playable) 1f else 0.5f),
 			fontSize = 14.sp, fontWeight = FontWeight.Medium,
 			lineHeight = 18.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-		val subtitle = if (game.supported) game.subtitle
-			else listOf(game.subtitle, "not supported").filter { it.isNotEmpty() }.joinToString(" · ")
+		val subtitle = when {
+			game.missing -> listOf(game.subtitle, "files not found").filter { it.isNotEmpty() }.joinToString(" · ")
+			!game.supported -> listOf(game.subtitle, "not supported").filter { it.isNotEmpty() }.joinToString(" · ")
+			else -> game.subtitle
+		}
 		if (subtitle.isNotEmpty())
 			Text(subtitle, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
 				modifier = Modifier.padding(top = 2.dp))
