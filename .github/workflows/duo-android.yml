@@ -45,6 +45,17 @@ jobs:
 
       # All of ScummVM's engines take long to compile: ccache keeps the objects
       # between runs, so a build after a small change only compiles what changed
+      # Gradle, its plugins and the app's libraries: downloading them failed now and then
+      # (plugin portal timeouts, 2026-12-18), and they rarely change
+      - name: Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('dists/android/build.gradle', 'dists/android/gradle/wrapper/gradle-wrapper.properties', 'dists/android/settings.gradle') }}
+          restore-keys: gradle-android-
+
       - name: Compiler cache
         uses: actions/cache@v4
         with:
