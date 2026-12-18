@@ -94,7 +94,8 @@ jobs:
           ls -l libscummvm.so
           "$ANDROID_TOOLCHAIN/bin/llvm-strip" --strip-unneeded libscummvm.so
           ls -l libscummvm.so
-          make androidrelease
+          # Gradle sometimes fails to download a plugin (seen twice on 2026-12-18): try once more
+          make androidrelease || { sleep 30; make androidrelease; }
           command -v ccache >/dev/null && ccache -s || true
 
       - name: Sign the release APK
