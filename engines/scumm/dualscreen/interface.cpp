@@ -754,6 +754,7 @@ void ScummEngine::updateSplitScreenElements() {
 	Common::Rect verbTexts;
 	// Fate of Atlantis: all the items in place of the inventory box
 	const bool boxItems = game.itemsInBox && addSplitScreenItems(elements);
+	bool itemsShown = boxItems;
 
 	// A conversation replaces the verbs by lines of text, which are wider than the verb box
 	bool dialog = false;
@@ -829,6 +830,7 @@ void ScummEngine::updateSplitScreenElements() {
 		// All the items, not only the ones the game shows, drawn into the lower screen image;
 		// else the inventory box
 		const bool items = addSplitScreenItems(elements);
+		itemsShown = items;
 		if (!items) {
 			e.group = OSystem::kSplitInventoryBox;
 			e.src = Common::Rect(144, top, _screenWidth, bottom);
@@ -863,7 +865,7 @@ void ScummEngine::updateSplitScreenElements() {
 		addSplitScreenInventory(elements);
 
 	if (game.customInterface)
-		updateLowerInterface(boxItems);
+		updateLowerInterface(itemsShown);
 
 	if (_splitScreenElementsSent && elements == _splitScreenElements)
 		return;
@@ -888,11 +890,13 @@ void ScummEngine::updateSplitScreen() {
 	}
 }
 
-// ScummVM Duo: the lower screen drawn by the app in a style of its own. Only for the
-// verb box and the inventory box of Fate of Atlantis so far (kSplitStyleBoxes); in
-// conversations, whose lines replace the verbs, the lower screen stays as before.
+// ScummVM Duo: the lower screen drawn by the app in a style of its own, for games with
+// drawn items: the verb box of Fate of Atlantis (kSplitStyleBoxes) or the verbs at the left
+// of Monkey Island (kSplitStylePanel), and all the items. In conversations, whose lines
+// replace the verbs and hide the items, the lower screen stays as before.
 void ScummEngine::updateLowerInterface(bool items) {
 	const VirtScreen &vs = _virtscr[kVerbVirtScreen];
+	const int verbsRight = dualScreenGame(_game).style == kSplitStylePanel ? 144 : 128;
 	OSystem::LowerInterface next;
 	next.game = _game.gameid;
 
@@ -912,8 +916,8 @@ void ScummEngine::updateLowerInterface(bool items) {
 			next.sentence = text; // The sentence line, above the boxes
 			continue;
 		}
-		// The verb box is at the left; the inventory box (from x 128) is drawn from the items
-		if (v.curRect.left >= 128 || text.empty())
+		// The verbs are at the left; the inventory at their right is drawn from the items
+		if (v.curRect.left >= verbsRight || text.empty())
 			continue;
 		Placed placed;
 		placed.rect = v.curRect;

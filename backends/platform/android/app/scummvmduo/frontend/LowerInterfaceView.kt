@@ -61,19 +61,23 @@ class LowerInterfaceStyle(json: JSONObject) {
 	val fontSize = json.getDouble("font-size").toFloat()
 	val tileMinWidth = json.getDouble("tile-min-width").toFloat()
 	val iconSize = json.getDouble("icon-size").toFloat()
-	val surface = Color.parseColor(json.getString("surface"))
+	val surface = color(json, "surface")!!
 	val sectionBorderWidth = json.getDouble("section-border-width").toFloat()
-	val sectionBorderColor = Color.parseColor(json.getString("section-border-color"))
-	val actionColor = Color.parseColor(json.getString("action-color"))
+	val sectionBorderColor = color(json, "section-border-color")!!
+	val actionColor = color(json, "action-color")!!
 	val actionFontSize = json.getDouble("action-font-size").toFloat()
 	val tileBorderWidth = json.getDouble("tile-border-width").toFloat()
-	val tileBg = Color.parseColor(json.getString("tile-bg"))
-	val tileBorderLight = Color.parseColor(json.getString("tile-border-light"))
-	val tileBorderShadow = Color.parseColor(json.getString("tile-border-shadow"))
-	val tileColor = Color.parseColor(json.getString("tile-color"))
-	val tileColorActive = Color.parseColor(json.getString("tile-color-active"))
-	/** Pressed: halfway between the two, as the design's hover colour. */
-	val tileColorPressed = mix(tileColor, tileColorActive)
+	val tileBg = color(json, "tile-bg")!!
+	val tileBorderLight = color(json, "tile-border-light")!!
+	val tileBorderShadow = color(json, "tile-border-shadow")!!
+	val tileColor = color(json, "tile-color")!!
+	val tileColorActive = color(json, "tile-color-active")!!
+	/** Pressed: the design's hover colour, by default halfway between the two. */
+	val tileColorPressed = color(json, "tile-color-hover") ?: mix(tileColor, tileColorActive)
+	/** Text and icon shadows, 2 px down and right; transparent (or missing): none. */
+	val tileShadow = color(json, "tile-shadow-color") ?: Color.TRANSPARENT
+	val tileShadowPressed = color(json, "tile-shadow-color-hover") ?: tileShadow
+	val tileShadowActive = color(json, "tile-shadow-color-active") ?: tileShadow
 	val verbColumns = json.getJSONObject("verbs").getInt("columns")
 	val verbWeight = json.getJSONObject("verbs").getDouble("weight").toFloat()
 	/** Verb numbers the design leaves out (Walk to, which the game keeps but never draws). */
@@ -84,17 +88,48 @@ class LowerInterfaceStyle(json: JSONObject) {
 	}
 
 	companion object {
-		// The games with a style of their own, by game id
-		private val layouts = mapOf("atlantis" to R.raw.duo_layout_atlantis)
+		// The games with a style of their own, by game id. A layout may name a "base" layout
+		// and give only what differs from it (as a CSS override of the base's tokens).
+		private val layouts = mapOf(
+			"atlantis" to R.raw.duo_layout_atlantis,
+			"monkey" to R.raw.duo_layout_monkey,
+		)
 
 		fun load(context: Context, game: String): LowerInterfaceStyle? {
-			val id = layouts[game] ?: return null
 			return try {
-				LowerInterfaceStyle(JSONObject(context.resources.openRawResource(id).bufferedReader().use { it.readText() }))
+				readLayout(context, game, 0)?.let { LowerInterfaceStyle(it) }
 			} catch (e: Exception) {
 				android.util.Log.w("ScummVMDuo", "Layout of $game: $e")
 				null
 			}
+		}
+
+		private fun readLayout(context: Context, game: String, depth: Int): JSONObject? {
+			val id = layouts[game] ?: return null
+			val json = JSONObject(context.resources.openRawResource(id).bufferedReader().use { it.readText() })
+			val base = json.optString("base").takeIf { it.isNotEmpty() && depth < 4 }?.let { readLayout(context, it, depth + 1) }
+				?: return json
+			merge(base, json)
+			return base
+		}
+
+		/** Puts [over]'s values into [into], objects key by key. */
+		private fun merge(into: JSONObject, over: JSONObject) {
+			for (key in over.keys()) {
+				val value = over.get(key)
+				val old = into.opt(key)
+				if (value is JSONObject && old is JSONObject)
+					merge(old, value)
+				else
+					into.put(key, value)
+			}
+		}
+
+		private fun color(json: JSONObject, key: String): Int? {
+			val value = json.optString(key).trim()
+			if (value.isEmpty())
+				return null
+			return if (value == "transparent") Color.TRANSPARENT else Color.parseColor(value)
 		}
 
 		private fun mix(a: Int, b: Int) = Color.rgb(
@@ -278,22 +313,22 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		// The sentence line
 		text.textSize = u(s.actionFontSize)
 		text.color = s.actionColor
-		drawFitted(canvas, st.sentence, actionRect, u(s.sectionBorderWidth))
+		drawFitted(canvas, st.sentence, actionRect, u(s.sectionBorderWidth), s.tileShadow)
 
 		section(canvas, verbSection, s)
 		section(canvas, inventorySection, s)
 
 		// Verbs
 		for (i in verbRects.indices) {
-			val color = when {
-				pressedVerb == i -> s.tileColorPressed
-				st.verbActive[i] -> s.tileColorActive
-				else -> s.tileColor
+			val (color, shadow) = when {
+				pressedVerb == i -> s.tileColorPressed to s.tileShadowPressed
+				st.verbActive[i] -> s.tileColorActive to s.tileShadowActive
+				else -> s.tileColor to s.tileShadow
 			}
 			tile(canvas, verbRects[i], s)
 			text.textSize = u(s.fontSize)
 			text.color = color
-			drawFitted(canvas, st.verbNames[i], verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth))
+			drawFitted(canvas, st.verbNames[i], verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth), shadow)
 		}
 
 		// Items, clipped to their box
@@ -316,8 +351,18 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		for (a in 0..1) {
 			tile(canvas, arrowRects[a], s)
 			val canScroll = if (a == 0) scroll > 0.5f else scroll < maxScroll() - 0.5f
+			val alpha = if (canScroll) 255 else 90
+			val shadow = if (pressedArrow == a) s.tileShadowPressed else s.tileShadow
+			if (Color.alpha(shadow) > 0) {
+				arrowPaint.color = shadow
+				arrowPaint.alpha = Color.alpha(shadow) * alpha / 255
+				canvas.save()
+				canvas.translate(u(2f), u(2f))
+				drawArrow(canvas, arrowRects[a], u(s.iconSize), a == 1)
+				canvas.restore()
+			}
 			arrowPaint.color = if (pressedArrow == a) s.tileColorPressed else s.tileColor
-			arrowPaint.alpha = if (canScroll) 255 else 90
+			arrowPaint.alpha = alpha
 			drawArrow(canvas, arrowRects[a], u(s.iconSize), a == 1)
 		}
 	}
@@ -345,8 +390,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		canvas.drawRect(r.left, r.top, r.left + b, r.bottom, fill)
 	}
 
-	/** One line, centred, made smaller when it would not fit. */
-	private fun drawFitted(canvas: Canvas, s: String, r: RectF, padding: Float) {
+	/** One line, centred, made smaller when it would not fit; with a hard shadow 2 px down and right. */
+	private fun drawFitted(canvas: Canvas, s: String, r: RectF, padding: Float, shadow: Int = Color.TRANSPARENT) {
 		if (s.isEmpty())
 			return
 		val room = r.width() - 2 * padding
@@ -355,6 +400,12 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		if (needed > room && room > 0)
 			text.textSize = size * room / needed
 		val y = r.centerY() - (text.descent() + text.ascent()) / 2
+		if (Color.alpha(shadow) > 0) {
+			val color = text.color
+			text.color = shadow
+			canvas.drawText(s, r.centerX() + u(2f), y + u(2f), text)
+			text.color = color
+		}
 		canvas.drawText(s, r.centerX(), y, text)
 		text.textSize = size
 	}
