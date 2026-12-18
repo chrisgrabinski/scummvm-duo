@@ -126,6 +126,22 @@ public class ScummVMActivity extends Activity {
 		return new String[]{ "ScummVM", data.getSchemeSpecificPart() };
 	}
 
+	// ScummVM Duo: a link to a target that is not in scummvm.ini would make ScummVM stop with a
+	// usage message (and end the process): say so and leave the running game, or show the library
+	private boolean refuseUnknownTarget(Intent intent, boolean openLibrary) {
+		if (intent.getStringArrayExtra(EXTRA_ARGS) != null)
+			return false;
+		final Uri data = intent.getData();
+		final String target = data == null ? null : data.getSchemeSpecificPart();
+		if (target == null || target.isEmpty() || app.scummvmduo.frontend.ScummVMIni.hasTarget(this, target))
+			return false;
+		Log.w(ScummVM.LOG_TAG, "No game with the target " + target);
+		Toast.makeText(this, "No game \"" + target + "\" in the library", Toast.LENGTH_LONG).show();
+		if (openLibrary)
+			startActivity(new Intent(this, app.scummvmduo.frontend.LibraryActivity.class));
+		return true;
+	}
+
 	// ScummVM Duo: shown over the black game screen while ScummVM looks through a folder for games
 	private View _addingOverlay;
 
@@ -1439,6 +1455,11 @@ public class ScummVMActivity extends Activity {
 
 		// We should have a valid path to a configuration file here
 
+		if (refuseUnknownTarget(getIntent(), true)) {
+			finish();
+			return;
+		}
+
 		// Start ScummVM
 		_scummvm.setArgs(argsFor(getIntent()));
 		updateAddingOverlay(getIntent());
@@ -1525,6 +1546,10 @@ public class ScummVMActivity extends Activity {
 
 		// Same game requested, we continue too
 		if (!hasArgs && intentData.equals(getIntent().getData())) {
+			return;
+		}
+
+		if (refuseUnknownTarget(intent, false)) {
 			return;
 		}
 

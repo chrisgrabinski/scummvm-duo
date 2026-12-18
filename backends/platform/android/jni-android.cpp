@@ -42,6 +42,8 @@
 #define FORBIDDEN_SYMBOL_EXCEPTION_printf
 
 #include <android/bitmap.h>
+#include <stdlib.h>
+#include <unistd.h>
 
 #include "backends/platform/android/android.h"
 #include "backends/platform/android/jni-android.h"
@@ -980,6 +982,16 @@ void JNI::setSurface(JNIEnv *env, jobject self, jint width, jint height, jint bp
 	surface_changeid++;
 }
 
+// ScummVM Duo: exit() from the ScummVM thread (an unknown target on the command line, error())
+// would run the static destructors while Android's threads still draw both displays, and HWUI
+// then aborts on a destroyed mutex. Registered after those destructors, this runs first and ends
+// the process at once. A normal quit returns from scummvm_main and never gets here.
+static void endWithoutDestructors() {
+	LOGW("exit() called: ending the process");
+	fflush(stdout);
+	_exit(1);
+}
+
 jint JNI::main(JNIEnv *env, jobject self, jobjectArray args) {
 	assert(_system);
 
@@ -1001,6 +1013,12 @@ jint JNI::main(JNIEnv *env, jobject self, jobjectArray args) {
 		const char *out = getenv("SCUMMVMDUO_STDOUT");
 		if (out && *out && freopen(out, "w", stdout))
 			setvbuf(stdout, nullptr, _IOLBF, 0);
+	}
+
+	static bool endRegistered = false;
+	if (!endRegistered) {
+		atexit(endWithoutDestructors);
+		endRegistered = true;
 	}
 
 	// note use in cleanup loop below

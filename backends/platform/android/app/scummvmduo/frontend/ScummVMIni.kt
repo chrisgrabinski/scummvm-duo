@@ -65,6 +65,13 @@ fun platformName(code: String): String = when (code.lowercase()) {
 object ScummVMIni {
 	fun file(context: Context) = File(context.filesDir, "scummvm.ini")
 
+	/** Whether the file has a section for this target (links name games by target). */
+	@JvmStatic
+	fun hasTarget(context: Context, target: String): Boolean {
+		val f = file(context)
+		return f.exists() && runCatching { parse(f.readText()).containsKey(target) }.getOrDefault(false)
+	}
+
 	/** The sections of an ini file, with their keys, in file order. */
 	fun parse(text: String): LinkedHashMap<String, LinkedHashMap<String, String>> {
 		val sections = LinkedHashMap<String, LinkedHashMap<String, String>>()
