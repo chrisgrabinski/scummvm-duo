@@ -118,6 +118,11 @@ public class ScummVMActivity extends Activity {
 		if (data == null) {
 			return new String[]{ "ScummVM" };
 		}
+		// "scummvm:<target>#slot=<n>" loads that save (devtools/duo/screenshots.sh)
+		final String fragment = data.getFragment();
+		if (fragment != null && fragment.matches("slot=\\d+")) {
+			return new String[]{ "ScummVM", "--save-slot=" + fragment.substring(5), data.getSchemeSpecificPart() };
+		}
 		return new String[]{ "ScummVM", data.getSchemeSpecificPart() };
 	}
 
