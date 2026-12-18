@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -483,10 +485,16 @@ private fun Library(
 		favourite = game.target in favourites, onFavourite = onFavourite,
 		modifier = if (key == firstKey) Modifier.focusRequester(firstTile) else Modifier)
 
-	// The first game has the focus, so the D-pad works without touching the screen
+	// The first game has the focus, so the D-pad works without touching the screen. The grid
+	// lays its tiles out a frame or two later, so this tries until the tile is there.
 	LaunchedEffect(resumes, games.isNotEmpty()) {
-		if (games.isNotEmpty())
-			runCatching { firstTile.requestFocus() }
+		if (games.isEmpty())
+			return@LaunchedEffect
+		repeat(30) {
+			withFrameNanos { }
+			if (runCatching { firstTile.requestFocus(FocusDirection.Enter) }.getOrDefault(false))
+				return@LaunchedEffect
+		}
 	}
 
 	Column(modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 18.dp)) {

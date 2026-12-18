@@ -22,7 +22,7 @@ import java.net.URL
  * them, as in builds of forks, the library simply shows no covers.
  */
 /** What a miss marker holds; a new value makes every game look again. */
-private const val MISS_VERSION = "2"
+private const val MISS_VERSION = "3"
 
 class Covers(context: Context) {
 	private val dir = File(context.filesDir, "covers").apply { mkdirs() }
@@ -52,7 +52,7 @@ class Covers(context: Context) {
 		if (coverFile(game).exists())
 			return false
 		val miss = missFile(game)
-		// A marker from before the title fallback (empty) doesn't count
+		// A marker from an older lookup (fewer fallbacks) doesn't count
 		return !miss.exists() || miss.readText() != MISS_VERSION ||
 			System.currentTimeMillis() - miss.lastModified() > WEEK
 	}
@@ -64,10 +64,13 @@ class Covers(context: Context) {
 	suspend fun fetch(game: Game): Boolean = withContext(Dispatchers.IO) {
 		if (!enabled)
 			return@withContext false
-		// ScummVM's full description first ("3 Skulls of the Toltecs (DOS/English)"),
-		// then the plain title, which matches more games
-		for (name in listOf(game.description, game.title).distinct()) {
-			when (lookup(game, name)) {
+		// NeoAssets' ScummVM list first, with ScummVM's full description ("3 Skulls of the
+		// Toltecs (DOS/English)") and then the plain title; it has few games, so then the list of
+		// the game's platform, and DOS for platforms NeoAssets has no list of
+		val tries = listOf("scummvm" to game.description, "scummvm" to game.title,
+			systemOf(game.platform) to game.title, "dos" to game.title).distinct()
+		for ((system, name) in tries) {
+			when (lookup(game, system, name)) {
 				Lookup.FOUND -> return@withContext true
 				Lookup.FAILED -> return@withContext false
 				Lookup.MISSING -> {}
@@ -79,9 +82,23 @@ class Covers(context: Context) {
 
 	private enum class Lookup { FOUND, MISSING, FAILED }
 
-	private suspend fun lookup(game: Game, name: String): Lookup {
+	/** NeoAssets' system id for a ScummVM platform code, "dos" when it has no list of it. */
+	private fun systemOf(platform: String): String = when (platform.lowercase()) {
+		"pc98" -> "pc98"
+		"atari" -> "ast"
+		"c64" -> "c64"
+		"apple2" -> "a2"
+		"segacd" -> "scd"
+		"pce" -> "tgcd"
+		"nes" -> "nes"
+		"3do" -> "3do"
+		"wii" -> "wii"
+		else -> "dos"
+	}
+
+	private suspend fun lookup(game: Game, system: String, name: String): Lookup {
 		val query = Uri.Builder()
-			.appendQueryParameter("system_id", "scummvm")
+			.appendQueryParameter("system_id", system)
 			.appendQueryParameter("name", name)
 			.appendQueryParameter("media", "cover,boxfront")
 			.appendQueryParameter("softname", "ScummVM Duo " + BuildConfig.VERSION_NAME)
@@ -111,6 +128,7 @@ class Covers(context: Context) {
 						val wait = conn.getHeaderField("Retry-After")?.trim()?.toIntOrNull() ?: (2 shl attempt)
 						delay(wait.coerceIn(1, 120) * 1000L)
 					}
+					400, 404 -> return Lookup.MISSING
 					else -> {
 						// 401/403: the app's credentials are not accepted; nothing to retry
 						android.util.Log.w("ScummVMDuo", "NeoAssets answered $status for ${game.target}")
