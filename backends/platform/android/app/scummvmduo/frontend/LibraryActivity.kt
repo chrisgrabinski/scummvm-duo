@@ -162,7 +162,7 @@ class LibraryActivity : ComponentActivity() {
 	private var unsupported by mutableStateOf<Game?>(null)
 	/** A game whose folder is gone, tapped; and the targets found so, kept between reloads. */
 	private var notFound by mutableStateOf<Game?>(null)
-	private var missingTargets = emptySet<String>()
+	private var missingTargets = emptyMap<String, String>()
 	private var folderJob: Job? = null
 	/** The game asked for while another one is still running, and that one's title. */
 	private var switching by mutableStateOf<Pair<Game, String>?>(null)
@@ -218,7 +218,7 @@ class LibraryActivity : ComponentActivity() {
 					notFound?.let { game ->
 						MessageDialog(game.title, "ScummVM Duo can't find this game's files any more: its folder was moved or renamed, " +
 							"or the SD card is out. Add the folder again (Settings → Add folder), or remove this entry: hold its tile, " +
-							"or press Y, then \"Remove from library\". Your saves stay.",
+							"or press Y, then \"Remove from library\". Your saves stay.\n\nFolder: ${game.path}\n${game.missingReason}",
 							onDismiss = { notFound = null })
 					}
 					unsupported?.let { game ->
@@ -335,16 +335,16 @@ class LibraryActivity : ComponentActivity() {
 
 	/** Reads the games again; their folders are looked for in the background (SAF is slow). */
 	private fun reloadGames() {
-		games = ScummVMIni.readGames(this).map { it.copy(missing = it.target in missingTargets) }
+		games = ScummVMIni.readGames(this).map { it.copy(missingReason = missingTargets[it.target]) }
 		folderJob?.cancel()
 		val list = games
 		folderJob = lifecycleScope.launch {
 			val missing = withContext(Dispatchers.IO) {
-				list.filter { missingFolder(this@LibraryActivity, it.path) }.map { it.target }.toSet()
+				list.mapNotNull { g -> missingFolder(this@LibraryActivity, g.path)?.let { g.target to it } }.toMap()
 			}
 			if (missing != missingTargets) {
 				missingTargets = missing
-				games = games.map { it.copy(missing = it.target in missing) }
+				games = games.map { it.copy(missingReason = missing[it.target]) }
 			}
 		}
 	}

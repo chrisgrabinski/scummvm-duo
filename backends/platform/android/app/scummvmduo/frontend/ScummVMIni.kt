@@ -15,8 +15,8 @@ data class Game(
 	val platform: String = "",
 	val extra: String = "",
 	val settings: Map<String, String> = emptyMap(),
-	/** Its folder is gone, or the app may no longer read it (see [missingFolder]). */
-	val missing: Boolean = false,
+	/** Why its folder can't be found (see [missingFolder]); null when it is there. */
+	val missingReason: String? = null,
 ) {
 	/** The name without ScummVM's "(variant/platform/language)" suffix. */
 	val title: String get() = description.replace(Regex("""\s*\([^()]*\)\s*$"""), "").ifEmpty { description }
@@ -26,6 +26,8 @@ data class Game(
 	 * every engine (detection-full), but the app includes only some engines.
 	 */
 	val supported: Boolean get() = SUPPORTED_ENGINES?.contains(engineId) ?: true
+
+	val missing: Boolean get() = missingReason != null
 
 	/** Whether a tap starts it: its engine is in the app and its files are there. */
 	val playable: Boolean get() = supported && !missing
@@ -183,46 +185,41 @@ object ScummVMIni {
  * that was moved, renamed or is on a removed SD card, or whose access was given up. Other
  * paths are not checked (the app may not be allowed to look), so they count as there.
  * Asks the documents provider directly, not SAFFSTree, whose caches the game thread uses.
+ * Returns why it is missing, or null.
  */
-fun missingFolder(context: Context, path: String): Boolean {
+fun missingFolder(context: Context, path: String): String? {
 	if (!path.startsWith("/saf/"))
-		return false
+		return null
 	val parts = path.removePrefix("/saf/").split('/').filter { it.isNotEmpty() && it != "." }
 	if (parts.isEmpty())
-		return false
+		return null
 	val resolver = context.contentResolver
-	val tree = resolver.persistedUriPermissions.map { it.uri }.firstOrNull {
-		DocumentsContract.isTreeUri(it) && Uri.encode(DocumentsContract.getTreeDocumentId(it)) == parts[0]
-	} ?: run {
-		android.util.Log.w("ScummVMDuo", "missing $path: no access to tree ${parts[0]} (have: " +
-			resolver.persistedUriPermissions.filter { DocumentsContract.isTreeUri(it.uri) }.joinToString { Uri.encode(DocumentsContract.getTreeDocumentId(it.uri)) } + ")")
-		return true
-	}
+	val trees = resolver.persistedUriPermissions.map { it.uri }.filter { DocumentsContract.isTreeUri(it) }
+	val tree = trees.firstOrNull { Uri.encode(DocumentsContract.getTreeDocumentId(it)) == parts[0] }
+		?: return "no access to ${Uri.decode(parts[0])} (the app has: " +
+			trees.joinToString { DocumentsContract.getTreeDocumentId(it) }.ifEmpty { "none" } + ")"
 	return try {
 		var docId = DocumentsContract.getTreeDocumentId(tree)
 		for (name in parts.drop(1)) {
 			val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
 			val cols = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
 			var found: String? = null
+			var seen = 0
 			resolver.query(children, cols, null, null, null)?.use { c ->
 				while (found == null && c.moveToNext()) {
+					seen++
 					if (c.getString(1) == name)
 						found = c.getString(0)
 				}
-			} ?: return false // the provider didn't answer: don't call it missing
-			docId = found ?: run {
-				android.util.Log.w("ScummVMDuo", "missing $path: no \"$name\" in $docId")
-				return true
-			}
+			} ?: return null // the provider didn't answer: don't call it missing
+			docId = found ?: return "no \"$name\" in $docId ($seen entries)"
 		}
-		false
+		null
 	} catch (e: java.io.FileNotFoundException) {
-		android.util.Log.w("ScummVMDuo", "missing $path: $e")
-		true
+		e.toString()
 	} catch (e: SecurityException) {
-		android.util.Log.w("ScummVMDuo", "missing $path: $e")
-		true
+		e.toString()
 	} catch (e: Exception) {
-		false
+		null
 	}
 }
