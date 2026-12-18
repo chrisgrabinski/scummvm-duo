@@ -60,8 +60,11 @@ class SplitScreenLayoutTestSuite : public CxxTest::TestSuite {
 		TS_ASSERT(!cells.empty());
 		for (uint i = 0; i < cells.size(); i++) {
 			const SplitScreenLayout::Cell &c = cells[i];
-			TS_ASSERT(!c.draw.isEmpty());
-			TS_ASSERT(area.contains(c.draw));
+			// A cell is drawn, tapped, or both: the panel layout draws the verb box whole
+			// and puts tap areas without a drawing of their own over its texts
+			TS_ASSERT(!c.draw.isEmpty() || !c.hit.isEmpty());
+			if (!c.draw.isEmpty())
+				TS_ASSERT(area.contains(c.draw));
 			if (c.hit.isEmpty())
 				continue;
 			TS_ASSERT(area.contains(c.hit));
