@@ -32,7 +32,8 @@ inventory box, 8 inventory items and 9 the empty slot, both in the image set wit
   conversions (`convertWindowToVirtual`, `convertVirtualToWindow`), which map taps in the bottom
   area to the game position of what was tapped.
 - `backends/graphics/split-screen-layout.h`: the layout of the bottom area. It has three modes:
-  - plain: the bottom rows of the frame stretched to the area;
+  - plain: the bottom rows of the frame, scaled to the width and centered (on a bottom display;
+    stretched up to 150 % in a single window);
   - rows: sentence line, then verbs and inventory as rows of separately scaled texts, at most 4
     verb columns (the verbs of extra columns go on a last row);
   - boxes: whole boxes of the frame, stacked. The verb box is redrawn in column slices so that its
