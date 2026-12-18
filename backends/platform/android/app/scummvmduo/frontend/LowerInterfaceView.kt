@@ -32,6 +32,15 @@ class LowerInterfaceState(
 	val verbActive: BooleanArray,
 	val items: Int,
 ) {
+	/** The same, without the verbs [hidden] names. */
+	fun withoutVerbs(hidden: Set<Int>): LowerInterfaceState {
+		if (hidden.isEmpty() || verbIds.none { it in hidden })
+			return this
+		val keep = verbIds.indices.filter { verbIds[it] !in hidden }
+		return LowerInterfaceState(mode, game, sentence, keep.map { verbIds[it] }.toIntArray(),
+			keep.map { verbNames[it] }.toTypedArray(), keep.map { verbActive[it] }.toBooleanArray(), items)
+	}
+
 	companion object {
 		// Keep in step with OSystem::LowerInterface::Mode
 		const val MODE_NONE = 0
@@ -67,6 +76,8 @@ class LowerInterfaceStyle(json: JSONObject) {
 	val tileColorPressed = mix(tileColor, tileColorActive)
 	val verbColumns = json.getJSONObject("verbs").getInt("columns")
 	val verbWeight = json.getJSONObject("verbs").getDouble("weight").toFloat()
+	/** Verb numbers the design leaves out (Walk to, which the game keeps but never draws). */
+	val hiddenVerbs: Set<Int> = json.getJSONObject("verbs").optJSONArray("hide")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet()
 	val inventoryWeight = json.getJSONObject("inventory").getDouble("weight").toFloat()
 	val tileAspect = json.getJSONObject("inventory").getJSONArray("tile-aspect").let {
 		it.getDouble(0).toFloat() / it.getDouble(1).toFloat()
@@ -153,7 +164,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			styleGame = next.game
 			style = LowerInterfaceStyle.load(context, next.game)
 		}
-		state = next
+		state = style?.let { s -> next?.withoutVerbs(s.hiddenVerbs) } ?: next
 		// Blank needs no style: the lower screen is black there (cutscenes, the map)
 		visibility = when {
 			next == null || next.mode == LowerInterfaceState.MODE_NONE -> GONE
