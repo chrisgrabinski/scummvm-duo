@@ -9,10 +9,13 @@
 #   screenshots.sh compare <reference> <new>  compares two such folders (SSIM, with ffmpeg)
 #
 # <list> has one shot per line: name, ScummVM target, save slot, and optionally
-# seconds to wait after the start (default 10). '#' starts a comment.
+# seconds to wait after the start (default 10) and keys to press then, comma-separated
+# Android key names, for example to close a notice the game shows at the start (the
+# shot is taken 5 seconds later). '#' starts a comment.
 #
 #   dott-laundry   tentacle   1
 #   mi2-start      monkey2    3   15
+#   zak-towns      zak-fm     1   10   ENTER
 #
 # Needs adb (one device connected) and ffmpeg. The app is stopped before each
 # shot, so anything not saved in a running game is lost. Set TOP_DISPLAY and
@@ -59,7 +62,7 @@ capture() {
 
 	local failed=0
 	# The list on descriptor 3: adb reads standard input
-	while read -r name target slot wait _ <&3; do
+	while read -r name target slot wait keys _ <&3; do
 		case "$name" in ''|'#'*) continue ;; esac
 		echo "== $name ($target, slot $slot)"
 		adb shell am force-stop "$APP"
@@ -72,6 +75,13 @@ capture() {
 			continue
 		fi
 		sleep "${wait:-10}"
+		if [ -n "$keys" ]; then
+			for key in ${keys//,/ }; do
+				adb shell input keyevent "KEYCODE_$key"
+				sleep 1
+			done
+			sleep 5
+		fi
 		if adb logcat -d -b crash | grep -q "$APP"; then
 			echo "   crashed:" >&2
 			adb logcat -d -b crash | grep -m5 -A3 'FATAL\|Fatal signal' >&2 || true
