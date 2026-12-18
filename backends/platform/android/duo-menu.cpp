@@ -20,8 +20,9 @@
  */
 
 
-#include "backends/platform/android/duo-menu.h"
+// jni-android.h first: it brings the system headers, which must come before ScummVM's
 #include "backends/platform/android/jni-android.h"
+#include "backends/platform/android/duo-menu.h"
 
 #include "common/algorithm.h"
 #include "common/config-manager.h"
