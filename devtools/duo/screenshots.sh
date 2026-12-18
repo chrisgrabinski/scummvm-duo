@@ -58,7 +58,8 @@ capture() {
 	trap 'adb shell svc power stayon false' EXIT
 
 	local failed=0
-	while read -r name target slot wait _; do
+	# The list on descriptor 3: adb reads standard input
+	while read -r name target slot wait _ <&3; do
 		case "$name" in ''|'#'*) continue ;; esac
 		echo "== $name ($target, slot $slot)"
 		adb shell am force-stop "$APP"
@@ -79,7 +80,7 @@ capture() {
 		fi
 		adb exec-out screencap -p -d "$top" >"$dir/$name-top.png"
 		adb exec-out screencap -p -d "$bottom" >"$dir/$name-bottom.png"
-	done <"$list"
+	done 3<"$list"
 	adb shell am force-stop "$APP"
 	return $failed
 }
