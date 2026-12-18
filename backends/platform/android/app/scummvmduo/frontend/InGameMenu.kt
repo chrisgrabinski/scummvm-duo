@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
-import android.view.FocusFinder
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -88,8 +87,10 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 
 	fun show(state: MenuState) {
 		val wasOpen = isOpen
-		val focusedTag = findFocus()?.tag
+		val selectedTag = selected?.tag
 		armed = null
+		selected = null
+		rows.clear()
 		content.removeAllViews()
 
 		// Title
@@ -111,7 +112,8 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 
 		// The main actions
 		val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-		actions.addView(button("Resume", "resume", primary = true) { send(RESUME, -1, null) })
+		rows.add(mutableListOf())
+		actions.addView(button("Resume", "resume") { send(RESUME, -1, null) })
 		if (state.canSave && state.newSlot >= 0)
 			actions.addView(button("Save new", "new") { send(SAVE, state.newSlot, newDescription()) })
 		actions.addView(button("ScummVM menu", "gmm") { send(MAIN_MENU, -1, null) })
@@ -139,10 +141,48 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 			content.addView(saveRow(save, state))
 
 		visibility = VISIBLE
-		// Focus: where it was before an action, else Resume
-		val target = (if (wasOpen && focusedTag != null) findViewWithTag<View>(focusedTag) else null)
-			?: findViewWithTag<View>("resume")
-		target?.requestFocus()
+		// The selection: where it was before an action, else Resume
+		val target = (if (wasOpen && selectedTag != null) findViewWithTag<TextView>(selectedTag) else null)
+			?: findViewWithTag<TextView>("resume")
+		select(target)
+	}
+
+	// The buttons by line (the main actions, then one line per save) and the one the
+	// controller has selected. The menu keeps its own selection: in touch mode Android
+	// gives no focus to buttons that should react to the first tap
+	private val rows = mutableListOf<MutableList<TextView>>()
+	private var selected: TextView? = null
+
+	private fun select(button: TextView?) {
+		val old = selected
+		selected = button
+		if (old != null && old != button && armed == old) {
+			armed = null
+			old.text = old.getTag(R.id.duo_menu_label) as? String ?: old.text
+		}
+		(old?.getTag(R.id.duo_menu_paint) as? () -> Unit)?.invoke()
+		(button?.getTag(R.id.duo_menu_paint) as? () -> Unit)?.invoke()
+		button?.post { scroll.requestChildRectangleOnScreen(content, rectOf(button), false) }
+	}
+
+	private fun move(keyCode: Int) {
+		val current = selected
+		val row = rows.indexOfFirst { current in it }
+		if (current == null || row < 0) {
+			select(rows.firstOrNull()?.firstOrNull())
+			return
+		}
+		val col = rows[row].indexOf(current)
+		when (keyCode) {
+			KeyEvent.KEYCODE_DPAD_LEFT -> rows[row].getOrNull(col - 1)?.let { select(it) }
+			KeyEvent.KEYCODE_DPAD_RIGHT -> rows[row].getOrNull(col + 1)?.let { select(it) }
+			KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+				val target = rows.getOrNull(if (keyCode == KeyEvent.KEYCODE_DPAD_UP) row - 1 else row + 1) ?: return
+				// Into a save's line: its first button (Load); between saves: the same column
+				val sameKind = (row == 0) == (rows.indexOf(target) == 0)
+				select(target.getOrNull(if (sameKind) minOf(col, target.size - 1) else 0) ?: return)
+			}
+		}
 	}
 
 	fun hide() {
@@ -161,27 +201,15 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 			return false
 		if (down)
 			pressed.add(event.keyCode)
-		val direction = when (event.keyCode) {
-			KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
-			KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
-			KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
-			KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
-			else -> 0
-		}
-		if (direction != 0) {
-			if (down) {
-				val focused = findFocus()
-				val next = if (focused == null) findViewWithTag<View>("resume")
-					else FocusFinder.getInstance().findNextFocus(this, focused, direction)
-				next?.requestFocus()
-				next?.let { scroll.requestChildRectangleOnScreen(content, rectOf(it), false) }
-			}
-			return true
-		}
 		when (event.keyCode) {
+			KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+				if (down)
+					move(event.keyCode)
+				return true
+			}
 			KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
 				if (down && event.repeatCount == 0)
-					findFocus()?.performClick()
+					selected?.performClick()
 				return true
 			}
 			KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_START,
@@ -243,6 +271,7 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 		})
 		row.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
+		rows.add(mutableListOf())
 		if (state.canLoad)
 			row.addView(button("Load", "load:${save.slot}", small = true) { send(LOAD, save.slot, null) })
 		if (state.canSave && !save.autosave)
@@ -260,8 +289,9 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 
 	private fun newDescription(): String = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
 
-	// A pill button that shows its focus; with [confirm] it asks to be pressed again
-	private fun button(label: String, tag: String, primary: Boolean = false, small: Boolean = false,
+	// A pill button that shows when it is selected; with [confirm] it asks to be pressed
+	// again. It joins the last line of [rows]
+	private fun button(label: String, tag: String, small: Boolean = false,
 			confirm: String? = null, action: () -> Unit): TextView {
 		val pill = GradientDrawable().apply { cornerRadius = dp(100).toFloat() }
 		return TextView(context).apply {
@@ -270,32 +300,24 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 			typeface = medium
 			textSize = if (small) 14f else 16f
 			gravity = Gravity.CENTER
-			isFocusable = true
-			isFocusableInTouchMode = false
 			maxLines = 1
 			setPadding(dp(if (small) 14 else 20), dp(if (small) 9 else 12), dp(if (small) 14 else 20), dp(if (small) 9 else 12))
 			background = pill
 			layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 				.apply { marginStart = dp(if (small) 8 else 0); marginEnd = dp(if (small) 0 else 10) }
 
-			fun paint() {
-				val focused = isFocused
-				pill.setColor(when {
-					primary || focused -> theme.accent.toArgb()
-					else -> theme.surfaceHigh.toArgb()
-				})
-				pill.setStroke(dp(2), if (focused && primary) theme.text.toArgb() else 0)
-				setTextColor(if (primary || focused) theme.onAccent.toArgb() else theme.text.toArgb())
+			val paint = {
+				val on = selected == this
+				pill.setColor(if (on) theme.accent.toArgb() else theme.surfaceHigh.toArgb())
+				setTextColor(if (on) theme.onAccent.toArgb() else theme.text.toArgb())
 			}
+			setTag(R.id.duo_menu_paint, paint)
 			paint()
-			setOnFocusChangeListener { _, has ->
-				if (!has && armed == this) {
-					armed = null
-					text = label
-				}
-				paint()
-			}
+			rows.lastOrNull()?.add(this)
 			setOnClickListener {
+				// A tap selects too, so a confirmation stays on the button tapped
+				if (selected != this)
+					select(this)
 				if (confirm != null && armed != this) {
 					armed?.let { it.text = it.getTag(R.id.duo_menu_label) as? String ?: it.text }
 					armed = this

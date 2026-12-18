@@ -2,4 +2,6 @@
 <resources>
 	<!-- ScummVM Duo: a button's own label in the in-game menu (InGameMenu.kt) -->
 	<item name="duo_menu_label" type="id" />
+	<!-- and the function that paints it as selected or not -->
+	<item name="duo_menu_paint" type="id" />
 </resources>
