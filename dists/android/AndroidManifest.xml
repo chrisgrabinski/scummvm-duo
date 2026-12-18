@@ -82,6 +82,15 @@
 				<category android:name="tv.ouya.intent.category.GAME" />
 				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
 			</intent-filter>
+			<!-- ScummVM Duo: scummvm:<target> (#slot=<n>) starts a game, also from other
+			     launchers; Android 14+ refuses such links to activities that don't declare them -->
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+
+				<category android:name="android.intent.category.DEFAULT" />
+
+				<data android:scheme="scummvm" />
+			</intent-filter>
 		</activity>
 		<activity
 			android:name=".ScummVMActivity"

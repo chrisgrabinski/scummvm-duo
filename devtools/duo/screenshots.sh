@@ -63,7 +63,8 @@ capture() {
 		echo "== $name ($target, slot $slot)"
 		adb shell am force-stop "$APP"
 		adb logcat -b crash -c
-		adb shell am start -n "$SPLASH" -d "scummvm:$target#slot=$slot" >/dev/null
+		# Quoted for the device's shell, where '#' would start a comment
+		adb shell "am start -a android.intent.action.VIEW -n $SPLASH -d 'scummvm:$target#slot=$slot'" >/dev/null
 		if ! wait_for_game; then
 			echo "   the game did not start" >&2
 			failed=1
