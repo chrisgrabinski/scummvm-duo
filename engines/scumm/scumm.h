@@ -1471,6 +1471,13 @@ protected:
 
 	Common::Array<OSystem::SplitScreenElement> _splitScreenElements;
 	bool _splitScreenElementsSent = false;
+	// The lower screen drawn by the app in a style of its own (dualscreen/games.cpp: customInterface)
+	void updateLowerInterface(bool items);
+	Common::U32String lowerInterfaceText(int slot);
+	void handleLowerInterfaceTap(int what, int id);
+	void clearLowerInterface();
+	OSystem::LowerInterface _lowerInterface;
+	bool _lowerInterfaceSent = false;
 	Common::Rect _splitSentenceRect;
 	void initVirtScreen(VirtScreenNumber slot, int top, int width, int height, bool twobufs, bool scrollable);
 	void initBGBuffers(int height);

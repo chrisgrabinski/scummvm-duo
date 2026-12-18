@@ -32,6 +32,7 @@
 #include "common/archive.h"
 #include "common/array.h"
 #include "common/ustr.h"
+#include "common/system.h" // OSystem::LowerInterface
 
 namespace Graphics {
 	struct Surface;
@@ -95,6 +96,10 @@ public:
 	static bool duoMenuShow(const Common::String &title, bool canSave, bool canLoad, int newSlot,
 	                        const Common::Array<DuoMenu::SaveInfo> &saves, const Common::String &message);
 	static void duoMenuHide();
+	// ScummVM Duo: the lower screen's own interface (duo-interface.cpp)
+	static void duoInterface(const OSystem::LowerInterface &lowerInterface);
+	static void duoInterfaceItems(const Common::Array<uint32> &pixels, int width, int height, int cells);
+	static void duoInterfaceTap(JNIEnv *env, jobject self, jint what, jint id);
 	static void showOnScreenControls(int enableMask);
 	static void setTouchMode(int touchMode);
 	static int getTouchMode();
@@ -161,6 +166,8 @@ private:
 	static jmethodID _MID_showVirtualKeyboard;
 	static jmethodID _MID_duoMenuShow;
 	static jmethodID _MID_duoMenuHide;
+	static jmethodID _MID_duoInterface;
+	static jmethodID _MID_duoInterfaceItems;
 	static jmethodID _MID_showOnScreenControls;
 	static jmethodID _MID_setTouchMode;
 	static jmethodID _MID_getTouchMode;

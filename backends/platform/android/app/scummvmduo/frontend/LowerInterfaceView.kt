@@ -1,0 +1,483 @@
+package app.scummvmduo.frontend
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import org.json.JSONObject
+import org.scummvm.scummvm.R
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+/** What the game's interface offers (OSystem::LowerInterface in common/system.h). */
+class LowerInterfaceState(
+	val mode: Int,
+	val game: String,
+	val sentence: String,
+	val verbIds: IntArray,
+	val verbNames: Array<String>,
+	val verbActive: BooleanArray,
+	val items: Int,
+) {
+	companion object {
+		// Keep in step with OSystem::LowerInterface::Mode
+		const val MODE_NONE = 0
+		const val MODE_BLANK = 1
+		const val MODE_PLAY = 2
+	}
+}
+
+/**
+ * A game's interface style, from res/raw/duo_layout_<game>.json. Lengths are in the
+ * CSS px of the design's reference screen (800 x 600).
+ */
+class LowerInterfaceStyle(json: JSONObject) {
+	val refWidth = json.getJSONObject("reference").getDouble("width").toFloat()
+	val refHeight = json.getJSONObject("reference").getDouble("height").toFloat()
+	val spaceSm = json.getDouble("space-sm").toFloat()
+	val spaceMd = json.getDouble("space-md").toFloat()
+	val fontSize = json.getDouble("font-size").toFloat()
+	val tileMinWidth = json.getDouble("tile-min-width").toFloat()
+	val iconSize = json.getDouble("icon-size").toFloat()
+	val surface = Color.parseColor(json.getString("surface"))
+	val sectionBorderWidth = json.getDouble("section-border-width").toFloat()
+	val sectionBorderColor = Color.parseColor(json.getString("section-border-color"))
+	val actionColor = Color.parseColor(json.getString("action-color"))
+	val actionFontSize = json.getDouble("action-font-size").toFloat()
+	val tileBorderWidth = json.getDouble("tile-border-width").toFloat()
+	val tileBg = Color.parseColor(json.getString("tile-bg"))
+	val tileBorderLight = Color.parseColor(json.getString("tile-border-light"))
+	val tileBorderShadow = Color.parseColor(json.getString("tile-border-shadow"))
+	val tileColor = Color.parseColor(json.getString("tile-color"))
+	val tileColorActive = Color.parseColor(json.getString("tile-color-active"))
+	/** Pressed: halfway between the two, as the design's hover colour. */
+	val tileColorPressed = mix(tileColor, tileColorActive)
+	val verbColumns = json.getJSONObject("verbs").getInt("columns")
+	val verbWeight = json.getJSONObject("verbs").getDouble("weight").toFloat()
+	val inventoryWeight = json.getJSONObject("inventory").getDouble("weight").toFloat()
+	val tileAspect = json.getJSONObject("inventory").getJSONArray("tile-aspect").let {
+		it.getDouble(0).toFloat() / it.getDouble(1).toFloat()
+	}
+
+	companion object {
+		// The games with a style of their own, by game id
+		private val layouts = mapOf("atlantis" to R.raw.duo_layout_atlantis)
+
+		fun load(context: Context, game: String): LowerInterfaceStyle? {
+			val id = layouts[game] ?: return null
+			return try {
+				LowerInterfaceStyle(JSONObject(context.resources.openRawResource(id).bufferedReader().use { it.readText() }))
+			} catch (e: Exception) {
+				android.util.Log.w("ScummVMDuo", "Layout of $game: $e")
+				null
+			}
+		}
+
+		private fun mix(a: Int, b: Int) = Color.rgb(
+			(Color.red(a) + Color.red(b)) / 2, (Color.green(a) + Color.green(b)) / 2, (Color.blue(a) + Color.blue(b)) / 2)
+	}
+}
+
+/**
+ * ScummVM Duo: a game's interface drawn on the lower screen in a style made for it, in
+ * place of the game's own pixels: the sentence line, the verbs and all the items. A tap
+ * sends the verb's number or the item's index ([send]: OSystem::kLowerInterfaceTapVerb or
+ * kLowerInterfaceTapItem, +1 for a long press, which is the right button); the engine runs
+ * the game's own scripts for it. Hidden while the game has no style, or in moments the
+ * style doesn't cover (conversations): the lower screen is then shown as before.
+ *
+ * The layout follows the design's CSS: lengths scale with the screen, by
+ * min(width / 800, height / 600), and the item grid fits as many columns as the width allows.
+ */
+class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int) -> Unit) : View(context) {
+
+	companion object {
+		// Keep in step with OSystem::kLowerInterfaceTapVerb/kLowerInterfaceTapItem
+		const val TAP_VERB = 16
+		const val TAP_ITEM = 18
+		private const val LONG_PRESS_MS = 450L
+	}
+
+	private var state: LowerInterfaceState? = null
+	private var style: LowerInterfaceStyle? = null
+	private var styleGame: String? = null
+	/** The items' pictures; the first is the game's empty slot, which the style doesn't use. */
+	private var pictures: List<Bitmap> = emptyList()
+
+	private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+	private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+		typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+		textAlign = Paint.Align.CENTER
+	}
+	private val picturePaint = Paint().apply { isFilterBitmap = false } // sharp pixels
+	private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+		style = Paint.Style.STROKE
+		strokeCap = Paint.Cap.ROUND
+		strokeJoin = Paint.Join.ROUND
+	}
+
+	// The layout, in view pixels (computed in layout())
+	private var scale = 1f
+	private val actionRect = RectF()
+	private val verbSection = RectF()
+	private val inventorySection = RectF()
+	private val verbRects = mutableListOf<RectF>()
+	private val listRect = RectF()
+	private val arrowRects = arrayOf(RectF(), RectF())
+	private var columns = 1
+	private var tileW = 0f
+	private var tileH = 0f
+	private var scroll = 0f
+
+	init {
+		visibility = GONE
+	}
+
+	val isActive: Boolean get() = visibility == VISIBLE
+
+	fun setState(next: LowerInterfaceState?) {
+		if (next != null && next.game.isNotEmpty() && next.game != styleGame) {
+			styleGame = next.game
+			style = LowerInterfaceStyle.load(context, next.game)
+		}
+		state = next
+		// Blank needs no style: the lower screen is black there (cutscenes, the map)
+		visibility = when {
+			next == null || next.mode == LowerInterfaceState.MODE_NONE -> GONE
+			next.mode == LowerInterfaceState.MODE_BLANK -> if (style != null) VISIBLE else GONE
+			style != null -> VISIBLE
+			else -> GONE
+		}
+		if (visibility != VISIBLE)
+			cancelTouch()
+		layoutParts()
+		invalidate()
+	}
+
+	fun setItems(bitmaps: List<Bitmap>) {
+		pictures = bitmaps
+		invalidate()
+	}
+
+	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+		layoutParts()
+	}
+
+	private fun u(px: Float) = px * scale
+
+	private fun layoutParts() {
+		val s = style ?: return
+		val st = state ?: return
+		val w = width.toFloat()
+		val h = height.toFloat()
+		if (w <= 0 || h <= 0)
+			return
+		scale = min(w / s.refWidth, h / s.refHeight)
+
+		// The sentence line: as high as its text, then the verbs (40fr) and the items (60fr)
+		text.textSize = u(s.actionFontSize)
+		val lineHeight = text.fontSpacing
+		actionRect.set(0f, 0f, w, lineHeight + 2 * u(s.sectionBorderWidth))
+		val gap = u(s.spaceSm)
+		val rest = h - actionRect.bottom - 2 * gap
+		val verbH = rest * s.verbWeight / (s.verbWeight + s.inventoryWeight)
+		verbSection.set(0f, actionRect.bottom + gap, w, actionRect.bottom + gap + verbH)
+		inventorySection.set(0f, verbSection.bottom + gap, w, h)
+
+		// Verbs: a grid of equal cells, inside the section's border and padding
+		val inset = u(s.sectionBorderWidth) + u(s.spaceSm)
+		val vx = verbSection.left + inset
+		val vy = verbSection.top + inset
+		val vw = verbSection.width() - 2 * inset
+		val vh = verbSection.height() - 2 * inset
+		val cols = max(1, s.verbColumns)
+		val rows = max(1, ceil(st.verbIds.size / cols.toFloat()).toInt())
+		val cw = (vw - (cols - 1) * gap) / cols
+		val ch = (vh - (rows - 1) * gap) / rows
+		verbRects.clear()
+		for (i in st.verbIds.indices) {
+			val c = i % cols
+			val r = i / cols
+			verbRects.add(RectF(vx + c * (cw + gap), vy + r * (ch + gap), vx + c * (cw + gap) + cw, vy + r * (ch + gap) + ch))
+		}
+
+		// Items: the arrows at the right, as wide as their icon with the tile's padding and
+		// border; the grid fits as many columns of at least tile-min-width as it can
+		val ix = inventorySection.left + inset
+		val iy = inventorySection.top + inset
+		val iw = inventorySection.width() - 2 * inset
+		val ih = inventorySection.height() - 2 * inset
+		val arrowW = u(s.iconSize) + 2 * u(s.spaceMd) + 2 * u(s.tileBorderWidth)
+		val arrowH = (ih - gap) / 2
+		arrowRects[0].set(ix + iw - arrowW, iy, ix + iw, iy + arrowH)
+		arrowRects[1].set(ix + iw - arrowW, iy + arrowH + gap, ix + iw, iy + ih)
+		listRect.set(ix, iy, ix + iw - arrowW - gap, iy + ih)
+		columns = max(1, floor((listRect.width() + gap) / (u(s.tileMinWidth) + gap)).toInt())
+		tileW = (listRect.width() - (columns - 1) * gap) / columns
+		tileH = tileW / s.tileAspect
+		scroll = scroll.coerceIn(0f, maxScroll())
+	}
+
+	/** Rows of tiles: the items', and empty ones to fill the box. */
+	private fun tileRows(): Int {
+		val s = style ?: return 0
+		val gap = u(s.spaceSm)
+		val itemRows = ceil((state?.items ?: 0) / columns.toFloat()).toInt()
+		val visibleRows = ceil((listRect.height() + gap) / (tileH + gap)).toInt()
+		return max(itemRows, visibleRows)
+	}
+
+	private fun maxScroll(): Float {
+		val s = style ?: return 0f
+		val gap = u(s.spaceSm)
+		val itemRows = ceil((state?.items ?: 0) / columns.toFloat()).toInt()
+		val content = itemRows * tileH + max(0, itemRows - 1) * gap
+		return max(0f, content - listRect.height())
+	}
+
+	private fun tileRect(index: Int, out: RectF): RectF {
+		val gap = u(style!!.spaceSm)
+		val c = index % columns
+		val r = index / columns
+		val x = listRect.left + c * (tileW + gap)
+		val y = listRect.top + r * (tileH + gap) - scroll
+		return out.apply { set(x, y, x + tileW, y + tileH) }
+	}
+
+	override fun onDraw(canvas: Canvas) {
+		val s = style ?: return
+		canvas.drawColor(s.surface)
+		val st = state ?: return
+		if (st.mode != LowerInterfaceState.MODE_PLAY)
+			return
+
+		// The sentence line
+		text.textSize = u(s.actionFontSize)
+		text.color = s.actionColor
+		drawFitted(canvas, st.sentence, actionRect, u(s.sectionBorderWidth))
+
+		section(canvas, verbSection, s)
+		section(canvas, inventorySection, s)
+
+		// Verbs
+		for (i in verbRects.indices) {
+			val color = when {
+				pressedVerb == i -> s.tileColorPressed
+				st.verbActive[i] -> s.tileColorActive
+				else -> s.tileColor
+			}
+			tile(canvas, verbRects[i], s)
+			text.textSize = u(s.fontSize)
+			text.color = color
+			drawFitted(canvas, st.verbNames[i], verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth))
+		}
+
+		// Items, clipped to their box
+		canvas.save()
+		canvas.clipRect(listRect)
+		val r = RectF()
+		val rows = tileRows()
+		for (i in 0 until rows * columns) {
+			tileRect(i, r)
+			if (r.bottom < listRect.top || r.top > listRect.bottom)
+				continue
+			tile(canvas, r, s)
+			val picture = pictures.getOrNull(i + 1)
+			if (i < st.items && picture != null)
+				drawPicture(canvas, picture, r, u(s.spaceSm) + u(s.tileBorderWidth), pressedItem == i)
+		}
+		canvas.restore()
+
+		// Arrows
+		for (a in 0..1) {
+			tile(canvas, arrowRects[a], s)
+			val canScroll = if (a == 0) scroll > 0.5f else scroll < maxScroll() - 0.5f
+			arrowPaint.color = if (pressedArrow == a) s.tileColorPressed else s.tileColor
+			arrowPaint.alpha = if (canScroll) 255 else 90
+			drawArrow(canvas, arrowRects[a], u(s.iconSize), a == 1)
+		}
+	}
+
+	private fun section(canvas: Canvas, r: RectF, s: LowerInterfaceStyle) {
+		val b = u(s.sectionBorderWidth)
+		fill.style = Paint.Style.STROKE
+		fill.strokeWidth = b
+		fill.color = s.sectionBorderColor
+		canvas.drawRect(r.left + b / 2, r.top + b / 2, r.right - b / 2, r.bottom - b / 2, fill)
+		fill.style = Paint.Style.FILL
+	}
+
+	/** A tile: its background, the light edge top and left, the shadow bottom and right. */
+	private fun tile(canvas: Canvas, r: RectF, s: LowerInterfaceStyle) {
+		val b = u(s.tileBorderWidth)
+		fill.style = Paint.Style.FILL
+		fill.color = s.tileBg
+		canvas.drawRect(r, fill)
+		fill.color = s.tileBorderShadow
+		canvas.drawRect(r.left, r.bottom - b, r.right, r.bottom, fill)
+		canvas.drawRect(r.right - b, r.top, r.right, r.bottom, fill)
+		fill.color = s.tileBorderLight
+		canvas.drawRect(r.left, r.top, r.right, r.top + b, fill)
+		canvas.drawRect(r.left, r.top, r.left + b, r.bottom, fill)
+	}
+
+	/** One line, centred, made smaller when it would not fit. */
+	private fun drawFitted(canvas: Canvas, s: String, r: RectF, padding: Float) {
+		if (s.isEmpty())
+			return
+		val room = r.width() - 2 * padding
+		val size = text.textSize
+		val needed = text.measureText(s)
+		if (needed > room && room > 0)
+			text.textSize = size * room / needed
+		val y = r.centerY() - (text.descent() + text.ascent()) / 2
+		canvas.drawText(s, r.centerX(), y, text)
+		text.textSize = size
+	}
+
+	/** An item's picture, as large as fits in whole multiples of its pixels where it can. */
+	private fun drawPicture(canvas: Canvas, picture: Bitmap, r: RectF, padding: Float, pressed: Boolean) {
+		val room = RectF(r.left + padding, r.top + padding, r.right - padding, r.bottom - padding)
+		var k = min(room.width() / picture.width, room.height() / picture.height)
+		if (k >= 2)
+			k = floor(k)
+		val w = picture.width * k
+		val h = picture.height * k
+		val dst = RectF(room.centerX() - w / 2, room.centerY() - h / 2, room.centerX() + w / 2, room.centerY() + h / 2)
+		picturePaint.alpha = if (pressed) 170 else 255
+		canvas.drawBitmap(picture, Rect(0, 0, picture.width, picture.height), dst, picturePaint)
+	}
+
+	/** The design's arrow (lucide arrow-up, a 24 x 24 icon drawn with 2 wide strokes). */
+	private fun drawArrow(canvas: Canvas, r: RectF, size: Float, down: Boolean) {
+		val k = size / 24f
+		val path = Path().apply {
+			moveTo(5f, 12f); lineTo(12f, 5f); lineTo(19f, 12f)
+			moveTo(12f, 19f); lineTo(12f, 5f)
+		}
+		canvas.save()
+		canvas.translate(r.centerX() - size / 2, r.centerY() - size / 2)
+		if (down)
+			canvas.rotate(180f, size / 2, size / 2)
+		canvas.scale(k, k)
+		arrowPaint.strokeWidth = 2f
+		canvas.drawPath(path, arrowPaint)
+		canvas.restore()
+	}
+
+	// Touches: a tap is the left button, a long press the right one; a drag on the items scrolls them
+
+	private val handler = Handler(Looper.getMainLooper())
+	private var downX = 0f
+	private var downY = 0f
+	private var downScroll = 0f
+	private var dragging = false
+	private var longPressed = false
+	private var pressedVerb = -1
+	private var pressedItem = -1
+	private var pressedArrow = -1
+
+	private val longPress = Runnable {
+		if (pressedVerb < 0 && pressedItem < 0)
+			return@Runnable
+		longPressed = true
+		performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+		fire(right = true)
+	}
+
+	private fun cancelTouch() {
+		handler.removeCallbacks(longPress)
+		pressedVerb = -1
+		pressedItem = -1
+		pressedArrow = -1
+		dragging = false
+	}
+
+	private fun fire(right: Boolean) {
+		val st = state ?: return
+		val button = if (right) 1 else 0
+		if (pressedVerb >= 0)
+			send(TAP_VERB + button, st.verbIds[pressedVerb])
+		else if (pressedItem >= 0)
+			send(TAP_ITEM + button, pressedItem)
+	}
+
+	private fun scrollBy(rows: Int) {
+		val gap = u(style!!.spaceSm)
+		val target = (floor(scroll / (tileH + gap) + 0.5f) + rows) * (tileH + gap)
+		scroll = target.coerceIn(0f, maxScroll())
+		invalidate()
+	}
+
+	override fun onTouchEvent(e: MotionEvent): Boolean {
+		val st = state
+		if (style == null || st == null || st.mode != LowerInterfaceState.MODE_PLAY)
+			return true // black: touches go nowhere
+		val slop = 12 * resources.displayMetrics.density
+		when (e.actionMasked) {
+			MotionEvent.ACTION_DOWN -> {
+				cancelTouch()
+				longPressed = false
+				downX = e.x
+				downY = e.y
+				downScroll = scroll
+				pressedVerb = verbRects.indexOfFirst { it.contains(e.x, e.y) }
+				pressedArrow = arrowRects.indexOfFirst { it.contains(e.x, e.y) }
+				if (listRect.contains(e.x, e.y)) {
+					val r = RectF()
+					pressedItem = (0 until st.items).firstOrNull { tileRect(it, r).contains(e.x, e.y) } ?: -1
+				}
+				if (pressedVerb >= 0 || pressedItem >= 0)
+					handler.postDelayed(longPress, LONG_PRESS_MS)
+				invalidate()
+			}
+			MotionEvent.ACTION_MOVE -> {
+				if (!dragging && listRect.contains(downX, downY) && abs(e.y - downY) > slop && !longPressed) {
+					dragging = true
+					handler.removeCallbacks(longPress)
+					pressedItem = -1
+				}
+				if (dragging) {
+					scroll = (downScroll - (e.y - downY)).coerceIn(0f, maxScroll())
+					invalidate()
+				} else if (abs(e.x - downX) > slop || abs(e.y - downY) > slop) {
+					// Slid off: nothing is pressed
+					handler.removeCallbacks(longPress)
+					pressedVerb = -1
+					pressedItem = -1
+					pressedArrow = -1
+					invalidate()
+				}
+			}
+			MotionEvent.ACTION_UP -> {
+				handler.removeCallbacks(longPress)
+				if (!dragging && !longPressed) {
+					if (pressedArrow >= 0)
+						scrollBy(if (pressedArrow == 0) -1 else 1)
+					else
+						fire(right = false)
+				}
+				cancelTouch()
+				invalidate()
+			}
+			MotionEvent.ACTION_CANCEL -> {
+				cancelTouch()
+				invalidate()
+			}
+		}
+		return true
+	}
+}

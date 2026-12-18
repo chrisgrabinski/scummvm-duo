@@ -44,6 +44,9 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 	private boolean _started;
 	// The in-game menu while it is open; shown again when the presentation is recreated
 	private app.scummvmduo.frontend.MenuState _menuState;
+	// The game's interface drawn in its own style, and its items; shown again when the presentation is recreated
+	private app.scummvmduo.frontend.LowerInterfaceState _interfaceState;
+	private java.util.List<android.graphics.Bitmap> _interfaceItems = java.util.Collections.emptyList();
 
 	LowerDisplay(Activity activity, ScummVM scummvm, MainSurfaceSize mainSize) {
 		_activity = activity;
@@ -89,6 +92,8 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			_presentation = new LowerPresentation(_activity, display);
 			_presentation.show();
 			_showing = true;
+			_presentation.lowerInterface().setItems(_interfaceItems);
+			_presentation.lowerInterface().setState(_interfaceState);
 			if (_menuState != null)
 				_presentation.menu().show(_menuState);
 		} catch (WindowManager.InvalidDisplayException e) {
@@ -120,6 +125,18 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 		_menuState = null;
 		if (_presentation != null)
 			_presentation.menu().hide();
+	}
+
+	void setInterface(app.scummvmduo.frontend.LowerInterfaceState state) {
+		_interfaceState = state;
+		if (_presentation != null)
+			_presentation.lowerInterface().setState(state);
+	}
+
+	void setInterfaceItems(java.util.List<android.graphics.Bitmap> items) {
+		_interfaceItems = items;
+		if (_presentation != null)
+			_presentation.lowerInterface().setItems(items);
 	}
 
 	/** A key event while the menu is open: true when the menu took it. */
@@ -167,6 +184,12 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			view.setOnTouchListener(this);
 			android.widget.FrameLayout root = new android.widget.FrameLayout(getContext());
 			root.addView(view);
+			// The game's interface in its own style covers the game's pixels; the menu covers both
+			_interface = new app.scummvmduo.frontend.LowerInterfaceView(getContext(), (what, id) -> {
+				_scummvm.duoInterfaceTap(what, id);
+				return kotlin.Unit.INSTANCE;
+			});
+			root.addView(_interface);
 			_menu = new app.scummvmduo.frontend.InGameMenu(getContext(), (command, slot, description) -> {
 				_scummvm.duoMenuCommand(command, slot, description);
 				return kotlin.Unit.INSTANCE;
@@ -197,6 +220,13 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 		}
 
 		private app.scummvmduo.frontend.InGameMenu _menu;
+		private app.scummvmduo.frontend.LowerInterfaceView _interface;
+
+		app.scummvmduo.frontend.LowerInterfaceView lowerInterface() {
+			if (_interface == null)
+				create(); // onCreate has not run yet
+			return _interface;
+		}
 
 		app.scummvmduo.frontend.InGameMenu menu() {
 			if (_menu == null)

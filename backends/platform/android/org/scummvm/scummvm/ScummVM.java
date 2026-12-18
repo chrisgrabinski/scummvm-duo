@@ -92,6 +92,8 @@ public abstract class ScummVM implements SurfaceHolder.Callback,
 	final public native void setLowerSurface(android.view.Surface surface, int width, int height);
 	// ScummVM Duo: what the in-game menu on the lower display asks for (DuoMenu::Command)
 	final public native void duoMenuCommand(int command, int slot, String description);
+	// ScummVM Duo: a tap on the lower screen's own interface (OSystem::kLowerInterfaceTapVerb/Item)
+	final public native void duoInterfaceTap(int what, int id);
 
 	// CompatHelpers.WindowInsets.SystemInsetsListener interface
 	@Override
@@ -123,6 +125,13 @@ public abstract class ScummVM implements SurfaceHolder.Callback,
 	                                       int[] sizes, int[] pixels, String message);
 
 	abstract protected void duoMenuHide();
+
+	// ScummVM Duo: the lower screen's own interface (duo-interface.cpp, LowerInterfaceView)
+	/** @noinspection unused */ @Keep
+	abstract protected void duoInterface(int mode, String game, String sentence, int[] verbIds, String[] verbNames,
+	                                     boolean[] verbActive, int items);
+	/** @noinspection unused */ @Keep
+	abstract protected void duoInterfaceItems(int[] pixels, int width, int height, int cells);
 	/** @noinspection unused */ @Keep
 	abstract protected void showOnScreenControls(int enableMask);
 	/** @noinspection unused */ @Keep

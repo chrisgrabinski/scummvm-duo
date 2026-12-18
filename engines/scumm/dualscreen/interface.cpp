@@ -589,6 +589,8 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 	memcpy(vs.bdirty, savedBottom, sizeof(savedBottom));
 
 	g_system->setLowerScreenImage(&image);
+	if (dualScreenGame(_game).customInterface)
+		g_system->setLowerInterfaceItems(&image, kSplitItemPitch, Common::Rect(inv.left, inv.top, inv.right, inv.bottom));
 	image.free();
 }
 
@@ -611,6 +613,10 @@ void ScummEngine::tapSplitScreenItem(int index, bool right) {
 }
 
 void ScummEngine::handleLowerScreenTouch(Common::Point p, int what) {
+	if (what >= OSystem::kLowerInterfaceTapVerb) {
+		handleLowerInterfaceTap(what, p.x);
+		return;
+	}
 	// What happened: 0 left press, 1 right press, 2 left release, 3 right release
 	if (what == 0 || what == 1)
 		tapSplitScreenItem(p.x / kSplitItemPitch - 1, what == 1);
@@ -618,7 +624,7 @@ void ScummEngine::handleLowerScreenTouch(Common::Point p, int what) {
 
 void ScummEngine_v6::handleLowerScreenTouch(Common::Point p, int what) {
 	const LowerTouch touch = dualScreenGame(_game).touch;
-	if (touch == kLowerTouchItems) {
+	if (touch == kLowerTouchItems || what >= OSystem::kLowerInterfaceTapVerb) {
 		ScummEngine::handleLowerScreenTouch(p, what);
 		return;
 	}
@@ -836,6 +842,9 @@ void ScummEngine::updateSplitScreenElements() {
 	if (classic)
 		addSplitScreenInventory(elements);
 
+	if (game.customInterface)
+		updateLowerInterface(boxItems);
+
 	if (_splitScreenElementsSent && elements == _splitScreenElements)
 		return;
 	_splitScreenElements = elements;
@@ -853,8 +862,124 @@ void ScummEngine::updateSplitScreen() {
 	if (split)
 		ConfMan.setInt("split_screen_row", verbs.topline, Common::ConfigManager::kTransientDomain);
 	g_system->setFeatureState(OSystem::kFeatureSplitScreen, split);
-	if (!split)
+	if (!split) {
 		_splitScreenElementsSent = false;
+		clearLowerInterface();
+	}
+}
+
+// ScummVM Duo: the lower screen drawn by the app in a style of its own. Only for the
+// verb box and the inventory box of Fate of Atlantis so far (kSplitStyleBoxes); in
+// conversations, whose lines replace the verbs, the lower screen stays as before.
+void ScummEngine::updateLowerInterface(bool items) {
+	const VirtScreen &vs = _virtscr[kVerbVirtScreen];
+	OSystem::LowerInterface next;
+	next.game = _game.gameid;
+
+	struct Placed {
+		Common::Rect rect;
+		OSystem::LowerInterfaceVerb verb;
+	};
+	Common::Array<Placed> verbs;
+	for (int i = 1; i < _numVerbs; i++) {
+		const VerbSlot &v = _verbs[i];
+		if (!v.verbid || v.saveid || !v.curmode || v.type == kImageVerbType)
+			continue;
+		if (v.curRect.top < vs.topline || v.curRect.right <= v.curRect.left)
+			continue;
+		const Common::U32String text = lowerInterfaceText(i);
+		if (v.curRect.top < vs.topline + 8) {
+			next.sentence = text; // The sentence line, above the boxes
+			continue;
+		}
+		// The verb box is at the left; the inventory box (from x 128) is drawn from the items
+		if (v.curRect.left >= 128 || text.empty())
+			continue;
+		Placed placed;
+		placed.rect = v.curRect;
+		placed.verb.id = v.verbid;
+		placed.verb.name = text;
+		verbs.push_back(placed);
+	}
+
+	if (verbs.empty()) {
+		next.mode = OSystem::LowerInterface::kModeBlank;
+	} else if (items) {
+		next.mode = OSystem::LowerInterface::kModePlay;
+		next.items = _splitItems.size();
+		// By rows, then columns
+		Common::sort(verbs.begin(), verbs.end(), [](const Placed &a, const Placed &b) {
+			if (ABS(a.rect.top - b.rect.top) > 3)
+				return a.rect.top < b.rect.top;
+			return a.rect.left < b.rect.left;
+		});
+		// The verb the sentence starts with ("Pick up" in "Pick up whip") is the active one
+		int active = -1;
+		uint best = 0;
+		for (uint i = 0; i < verbs.size(); i++) {
+			const Common::U32String &name = verbs[i].verb.name;
+			if (name.size() <= best || name.size() > next.sentence.size())
+				continue;
+			bool prefix = next.sentence.size() == name.size() || next.sentence[name.size()] == ' ';
+			for (uint k = 0; prefix && k < name.size(); k++)
+				prefix = next.sentence[k] == name[k];
+			if (prefix) {
+				best = name.size();
+				active = i;
+			}
+		}
+		for (uint i = 0; i < verbs.size(); i++) {
+			verbs[i].verb.active = (int)i == active;
+			next.verbs.push_back(verbs[i].verb);
+		}
+	} else {
+		next.mode = OSystem::LowerInterface::kModeNone; // A conversation
+		next.game.clear();
+	}
+
+	if (_lowerInterfaceSent && next == _lowerInterface)
+		return;
+	_lowerInterface = next;
+	_lowerInterfaceSent = true;
+	g_system->setLowerInterface(next);
+}
+
+void ScummEngine::clearLowerInterface() {
+	if (!_lowerInterfaceSent)
+		return;
+	_lowerInterfaceSent = false;
+	_lowerInterface = OSystem::LowerInterface();
+	g_system->setLowerInterface(_lowerInterface);
+}
+
+// A verb's text as the game draws it, without the '@' it pads names with
+Common::U32String ScummEngine::lowerInterfaceText(int slot) {
+	const byte *msg = getResourceAddress(rtVerb, slot);
+	if (!msg)
+		return Common::U32String();
+	byte buf[270];
+	convertMessageToString(msg, buf, sizeof(buf));
+	buf[sizeof(buf) - 1] = 0;
+	Common::String text;
+	for (const byte *b = buf; *b; b++) {
+		if (*b != '@')
+			text += (char)*b;
+	}
+	text.trim();
+	return Common::U32String(text, getDialogCodePage());
+}
+
+void ScummEngine::handleLowerInterfaceTap(int what, int id) {
+	const bool right = (what & 1) != 0;
+	if (what - right == OSystem::kLowerInterfaceTapItem) {
+		tapSplitScreenItem(id, right);
+		return;
+	}
+	if (_userPut <= 0)
+		return;
+	const int slot = getVerbSlot(id, 0);
+	if (slot && _verbs[slot].curmode == 1)
+		runInputScript(kVerbClickArea, id, right ? 2 : 1);
 }
 
 // Sam & Max: while the lower screen runs the inventory box's click script (60), the

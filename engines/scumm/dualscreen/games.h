@@ -80,6 +80,7 @@ struct DualScreenGame {
 	bool slotGrid;          // Without drawn items, the inventory is reported as a grid of slots
 	bool itemsInBox;        // All the items are shown in place of the inventory box
 	bool snapshotPanel;     // The inventory box covers the scene: keep a snapshot of the scene above
+	bool customInterface;   // The app draws the lower screen in a style made for the game (OSystem::LowerInterface)
 };
 
 /** The entry for a game; a default one (by version) for games not in the table. */

@@ -34,17 +34,17 @@ static const SplitInventory kIndy4   = {342,  1, 126,   5, 141, 101,  10,  111, 
 static const SplitInventory kTentacle= { 34,  0,   0,   3,   0, 200,   6,  208,  186,   60,  624,   624,  40, 24, 1, 0, 39, 22, 0,    0,   0 };
 
 static const DualScreenGame kGames[] = {
-	//  game          style               touch                   inventory  verbBox slotGrid inBox  snapshot
-	{ GID_MONKEY,   kSplitStylePanel, kLowerTouchItems,       &kMonkey1, false, false, false, false },
-	{ GID_MONKEY2,  kSplitStylePanel, kLowerTouchItems,       &kMonkey2, false, true,  false, false },
-	{ GID_INDY4,    kSplitStyleBoxes, kLowerTouchItems,       &kIndy4,   false, false, true,  false },
-	{ GID_TENTACLE, kSplitStylePanel, kLowerTouchItems,       &kTentacle,true,  false, false, false },
-	{ GID_SAMNMAX,  kSplitStyleNone,  kLowerTouchPanelScript, nullptr,   false, false, false, true  },
-	{ GID_CMI,      kSplitStyleNone,  kLowerTouchChest,       nullptr,   false, false, false, false },
+	//  game          style               touch                   inventory  verbBox slotGrid inBox  snapshot custom
+	{ GID_MONKEY,   kSplitStylePanel, kLowerTouchItems,       &kMonkey1, false, false, false, false, false },
+	{ GID_MONKEY2,  kSplitStylePanel, kLowerTouchItems,       &kMonkey2, false, true,  false, false, false },
+	{ GID_INDY4,    kSplitStyleBoxes, kLowerTouchItems,       &kIndy4,   false, false, true,  false, true  },
+	{ GID_TENTACLE, kSplitStylePanel, kLowerTouchItems,       &kTentacle,true,  false, false, false, false },
+	{ GID_SAMNMAX,  kSplitStyleNone,  kLowerTouchPanelScript, nullptr,   false, false, false, true,  false },
+	{ GID_CMI,      kSplitStyleNone,  kLowerTouchChest,       nullptr,   false, false, false, false, false },
 };
 
-static const DualScreenGame kClassic = { 0, kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false };
-static const DualScreenGame kOther   = { 0, kSplitStyleNone,    kLowerTouchItems, nullptr, false, false, false, false };
+static const DualScreenGame kClassic = { 0, kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, false };
+static const DualScreenGame kOther   = { 0, kSplitStyleNone,    kLowerTouchItems, nullptr, false, false, false, false, false };
 
 const DualScreenGame &dualScreenGame(const GameSettings &game) {
 	for (uint i = 0; i < ARRAYSIZE(kGames); i++) {

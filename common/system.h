@@ -723,6 +723,58 @@ public:
 	 */
 	virtual void setLowerScreenImage(const Graphics::Surface *image) {}
 
+	/** A verb of a LowerInterface. */
+	struct LowerInterfaceVerb {
+		int id = 0;               ///< The game's verb number, sent back when it is tapped
+		Common::U32String name;   ///< The game's own text for it
+		bool active = false;      ///< The verb the sentence line starts with
+
+		bool operator==(const LowerInterfaceVerb &other) const {
+			return id == other.id && active == other.active && name == other.name;
+		}
+		bool operator!=(const LowerInterfaceVerb &other) const { return !(*this == other); }
+	};
+
+	/**
+	 * ScummVM Duo: what a game's interface offers, for a backend that draws it in a style
+	 * of its own on the lower screen (one made for that game) in place of the game's
+	 * pixels. Taps come back as EVENT_LOWER_SCREEN_TOUCH events with customType
+	 * kLowerInterfaceTapVerb or kLowerInterfaceTapItem (+1 for the right button) and the
+	 * verb number or the item's index in mouse.x.
+	 */
+	struct LowerInterface {
+		enum Mode {
+			kModeNone,  ///< Nothing of its own: the backend shows the lower screen as before
+			kModeBlank, ///< The game shows no interface (cutscenes, the map): the lower screen stays black
+			kModePlay   ///< The sentence line, the verbs and the items below
+		};
+		Mode mode = kModeNone;
+		Common::String game;      ///< The game id, which picks the style
+		Common::U32String sentence;
+		Common::Array<LowerInterfaceVerb> verbs; ///< In the game's order: by rows, then columns
+		int items = 0;            ///< Items, drawn in the image set with setLowerInterfaceItems()
+
+		bool operator==(const LowerInterface &other) const {
+			return mode == other.mode && items == other.items && game == other.game && sentence == other.sentence && verbs == other.verbs;
+		}
+		bool operator!=(const LowerInterface &other) const { return !(*this == other); }
+	};
+
+	enum {
+		kLowerInterfaceTapVerb = 16,
+		kLowerInterfaceTapItem = 18
+	};
+
+	/** Sets the lower screen's interface, see LowerInterface. */
+	virtual void setLowerInterface(const LowerInterface &lowerInterface) {}
+
+	/**
+	 * The pictures of the items of a LowerInterface, in the overlay format: one cell every
+	 * \c pitch pixels, the empty slot first and then the items; \c cell is the part of a
+	 * cell that is drawn.
+	 */
+	virtual void setLowerInterfaceItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) {}
+
 	/**
 	 * Determine whether the backend supports the specified feature.
 	 */

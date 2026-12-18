@@ -1032,6 +1032,36 @@ public class ScummVMActivity extends Activity {
 		}
 
 		@Override
+		protected void duoInterface(int mode, String game, String sentence, int[] verbIds, String[] verbNames,
+		                            boolean[] verbActive, int items) {
+			final LowerDisplay lower = _lowerDisplay;
+			if (lower == null)
+				return;
+			final app.scummvmduo.frontend.LowerInterfaceState state =
+				new app.scummvmduo.frontend.LowerInterfaceState(mode, game, sentence, verbIds, verbNames, verbActive, items);
+			runOnUiThread(new Runnable() {
+				public void run() {
+					lower.setInterface(state);
+				}
+			});
+		}
+
+		@Override
+		protected void duoInterfaceItems(int[] pixels, int width, int height, int cells) {
+			final LowerDisplay lower = _lowerDisplay;
+			if (lower == null || width <= 0 || height <= 0)
+				return;
+			final java.util.ArrayList<android.graphics.Bitmap> bitmaps = new java.util.ArrayList<>();
+			for (int i = 0; i < cells; ++i)
+				bitmaps.add(android.graphics.Bitmap.createBitmap(pixels, i * width * height, width, width, height, android.graphics.Bitmap.Config.ARGB_8888));
+			runOnUiThread(new Runnable() {
+				public void run() {
+					lower.setInterfaceItems(bitmaps);
+				}
+			});
+		}
+
+		@Override
 		protected void duoMenuHide() {
 			final LowerDisplay lower = _lowerDisplay;
 			if (lower == null)

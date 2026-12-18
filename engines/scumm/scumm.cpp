@@ -486,6 +486,7 @@ ScummEngine::ScummEngine(OSystem *syst, const DetectorResult &dr)
 
 
 ScummEngine::~ScummEngine() {
+	clearLowerInterface();
 	g_system->setFeatureState(OSystem::kFeatureSplitScreen, false);
 	g_system->setScreenSnapshotMode(OSystem::kSnapshotOff);
 

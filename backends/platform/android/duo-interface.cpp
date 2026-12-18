@@ -1,0 +1,115 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+ */
+
+// ScummVM Duo: a game's interface drawn by the app on the lower display, in a style made
+// for that game (OSystem::LowerInterface). What the engine reports goes to Java here; taps
+// come back as verb numbers and item indexes. The Java side is LowerInterfaceView.
+
+// jni-android.h first: it brings the system headers, which must come before ScummVM's
+#include "backends/platform/android/jni-android.h"
+#include "backends/platform/android/android.h"
+
+#include "common/events.h"
+#include "graphics/surface.h"
+
+void OSystem_Android::setLowerInterface(const LowerInterface &lowerInterface) {
+	JNI::duoInterface(lowerInterface);
+}
+
+void OSystem_Android::setLowerInterfaceItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) {
+	if (!image || pitch <= 0 || cell.isEmpty())
+		return;
+	const int cells = image->w / pitch;
+	const int w = cell.width(), h = cell.height();
+	if (cells <= 0 || cell.right > pitch || cell.bottom > image->h)
+		return;
+	// 0xAARRGGBB, one cell after the other
+	Common::Array<uint32> pixels(cells * w * h);
+	for (int i = 0; i < cells; i++) {
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
+				uint8 a, r, g, b;
+				image->format.colorToARGB(image->getPixel(i * pitch + cell.left + x, cell.top + y), a, r, g, b);
+				pixels[(i * h + y) * w + x] = ((uint32)a << 24) | (r << 16) | (g << 8) | b;
+			}
+		}
+	}
+	JNI::duoInterfaceItems(pixels, w, h, cells);
+}
+
+void JNI::duoInterface(const OSystem::LowerInterface &lowerInterface) {
+	JNIEnv *env = JNI::getEnv();
+	const jsize count = lowerInterface.verbs.size();
+	jclass stringClass = env->FindClass("java/lang/String");
+	jintArray ids = env->NewIntArray(count);
+	jobjectArray names = env->NewObjectArray(count, stringClass, nullptr);
+	jbooleanArray active = env->NewBooleanArray(count);
+	for (jsize i = 0; i < count; i++) {
+		const OSystem::LowerInterfaceVerb &verb = lowerInterface.verbs[i];
+		const jint id = verb.id;
+		env->SetIntArrayRegion(ids, i, 1, &id);
+		jstring name = env->NewStringUTF(verb.name.encode().c_str());
+		env->SetObjectArrayElement(names, i, name);
+		env->DeleteLocalRef(name);
+		const jboolean on = verb.active;
+		env->SetBooleanArrayRegion(active, i, 1, &on);
+	}
+	jstring game = env->NewStringUTF(lowerInterface.game.c_str());
+	jstring sentence = env->NewStringUTF(lowerInterface.sentence.encode().c_str());
+
+	env->CallVoidMethod(_jobj, _MID_duoInterface, (jint)lowerInterface.mode, game, sentence, ids, names, active, (jint)lowerInterface.items);
+	if (env->ExceptionCheck()) {
+		LOGE("Error trying to show the lower screen's interface");
+		env->ExceptionDescribe();
+		env->ExceptionClear();
+	}
+
+	env->DeleteLocalRef(sentence);
+	env->DeleteLocalRef(game);
+	env->DeleteLocalRef(active);
+	env->DeleteLocalRef(names);
+	env->DeleteLocalRef(ids);
+	env->DeleteLocalRef(stringClass);
+}
+
+void JNI::duoInterfaceItems(const Common::Array<uint32> &pixels, int width, int height, int cells) {
+	JNIEnv *env = JNI::getEnv();
+	jintArray array = env->NewIntArray(pixels.size());
+	env->SetIntArrayRegion(array, 0, pixels.size(), (const jint *)pixels.data());
+	env->CallVoidMethod(_jobj, _MID_duoInterfaceItems, array, width, height, cells);
+	if (env->ExceptionCheck()) {
+		LOGE("Error trying to send the lower screen's items");
+		env->ExceptionDescribe();
+		env->ExceptionClear();
+	}
+	env->DeleteLocalRef(array);
+}
+
+void JNI::duoInterfaceTap(JNIEnv *env, jobject self, jint what, jint id) {
+	if (!_ready_for_events || !_system)
+		return;
+	Common::Event event;
+	event.type = Common::EVENT_LOWER_SCREEN_TOUCH;
+	event.customType = what;
+	event.mouse = Common::Point(id, 0);
+	_system->pushEvent(event);
+}
