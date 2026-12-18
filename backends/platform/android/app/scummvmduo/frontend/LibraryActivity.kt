@@ -81,7 +81,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -482,7 +484,7 @@ private fun Library(
 	@Composable
 	fun tile(game: Game, key: String) = GameTile(game, covers[game.target], onPlay, onSettings,
 		favourite = game.target in favourites, onFavourite = onFavourite,
-		modifier = if (key == firstKey) Modifier.focusRequester(firstTile) else Modifier)
+		focus = if (key == firstKey) Modifier.focusRequester(firstTile) else Modifier)
 
 	// The first game has the focus, so the D-pad works without touching the screen. The grid
 	// lays its tiles out a frame or two later, so this tries until the tile is there.
@@ -658,7 +660,8 @@ private fun Heading(text: String) {
 
 @Composable
 private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSettings: (Game) -> Unit,
-		favourite: Boolean = false, onFavourite: (Game) -> Unit = {}, modifier: Modifier = Modifier) {
+		favourite: Boolean = false, onFavourite: (Game) -> Unit = {}, modifier: Modifier = Modifier,
+		focus: Modifier = Modifier) {
 	val interaction = remember { MutableInteractionSource() }
 	val focused by interaction.collectIsFocusedAsState()
 	val shape = RoundedCornerShape(10.dp)
@@ -671,16 +674,25 @@ private fun GameTile(game: Game, cover: Bitmap?, onPlay: (Game) -> Unit, onSetti
 				.background(Tile, shape)
 				.border(if (focused) 4.dp else 0.dp, if (focused) Accent else Color.Transparent, shape)
 				.onPreviewKeyEvent { event ->
-					if (event.type != KeyEventType.KeyDown)
-						false
-					else when (event.key) {
-						Key.ButtonY, Key.Menu -> { onSettings(game); true }
-						Key.ButtonX -> { onFavourite(game); true }
+					when (event.key) {
+						// On release, so the release doesn't reach what opens next
+						Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> {
+							if (event.type == KeyEventType.KeyUp)
+								onPlay(game)
+							true
+						}
+						Key.ButtonY, Key.Menu -> { if (event.type == KeyEventType.KeyDown) onSettings(game); true }
+						Key.ButtonX -> { if (event.type == KeyEventType.KeyDown) onFavourite(game); true }
 						else -> false
 					}
 				}
-				.combinedClickable(interactionSource = interaction, indication = null,
-					onLongClick = { onSettings(game) }) { onPlay(game) },
+				// Taps and long presses without clickable: clickable can't take the focus
+				// before the first key press (touch mode), so the first tile had no focus at start
+				.pointerInput(game) {
+					detectTapGestures(onTap = { onPlay(game) }, onLongPress = { onSettings(game) })
+				}
+				.then(focus)
+				.focusable(interactionSource = interaction),
 			contentAlignment = Alignment.Center,
 		) {
 			if (cover != null) {
