@@ -1,6 +1,6 @@
 #include <cxxtest/TestSuite.h>
 
-#include "backends/graphics/split-screen-layout.h"
+#include "backends/graphics/dualscreen/split-screen-layout.h"
 
 // ScummVM Duo: the layout of a game's interface on the lower screen. These
 // check what must hold for any layout, rather than pixel positions: everything
