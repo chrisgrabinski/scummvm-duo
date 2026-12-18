@@ -266,6 +266,20 @@ bool ScummEngine::splitIconExists(int room, int obj) {
 	return false;
 }
 
+// Whether one of the object's scripts runs (or waits, as in a cutscene). Its icon script
+// (verb 91) must not run then: ending, it stops every script of the object, and a stopped
+// cutscene is a fatal error ("Object 1056 stopped with active cutscene/override" when Fate of
+// Atlantis gives Indy the spiral design in the middle of a cutscene)
+bool ScummEngine::splitObjectBusy(int obj) const {
+	for (int i = 0; i < NUM_SCRIPT_SLOT; i++) {
+		const ScriptSlot &ss = vm.slot[i];
+		if (ss.number == obj && ss.status != ssDead &&
+		    (ss.where == WIO_ROOM || ss.where == WIO_INVENTORY || ss.where == WIO_FLOBJECT))
+			return true;
+	}
+	return false;
+}
+
 int ScummEngine::splitSlotObject(int slot) {
 	return _scummVars[splitInventory()->slotVar + slot];
 }
@@ -366,7 +380,7 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 		sig += Common::String::format("%d,", slot ? _verbs[slot].imgindex : -1);
 	}
 	for (uint i = 0; i < items.size(); i++)
-		sig += Common::String::format("%d,", items[i]);
+		sig += Common::String::format(splitObjectBusy(items[i]) ? "%d*," : "%d,", items[i]);
 	if (sig != _splitItemsSignature) {
 		_splitItemsSignature = sig;
 		_splitItems = items;
@@ -517,11 +531,17 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 	icons.push_back(inv.emptyIcon);
 	const int savedIcon = _scummVars[inv.iconVar];
 	for (uint i = 0; i < _splitItems.size(); i++) {
+		const int obj = _splitItems[i];
 		int icon = inv.defaultIcon;
-		if (getVerbEntrypoint(_splitItems[i], 91)) {
+		if (splitObjectBusy(obj)) {
+			// Its last icon for now; drawn again when its scripts are done (see the signature)
+			if (_splitIcons.contains(obj))
+				icon = _splitIcons[obj];
+		} else if (getVerbEntrypoint(obj, 91)) {
 			int args[NUM_SCRIPT_LOCAL] = {0};
-			runObjectScript(_splitItems[i], 91, false, true, args);
+			runObjectScript(obj, 91, false, true, args);
 			icon = _scummVars[inv.iconVar];
+			_splitIcons[obj] = icon;
 		}
 		// An icon the room lacks would stop the game (findObjectInRoom errors out), as Fate
 		// of Atlantis did while its table named the wrong room

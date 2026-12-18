@@ -1453,6 +1453,8 @@ protected:
 	// All the inventory items of the games with a slot inventory, see dualscreen/games.cpp
 	const SplitInventory *splitInventory() const;
 	bool splitIconExists(int room, int obj);
+	bool splitObjectBusy(int obj) const;
+	Common::HashMap<int, int> _splitIcons; // The last icon found for each item
 	bool addSplitScreenItems(Common::Array<OSystem::SplitScreenElement> &elements);
 	void renderSplitScreenItems(const SplitInventory &inv);
 	void tapSplitScreenItem(int index, bool right);
