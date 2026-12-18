@@ -18,7 +18,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
  */
- */
 
 // ScummVM Duo: a game's interface drawn by the app on the lower display, in a style made
 // for that game (OSystem::LowerInterface). What the engine reports goes to Java here; taps
