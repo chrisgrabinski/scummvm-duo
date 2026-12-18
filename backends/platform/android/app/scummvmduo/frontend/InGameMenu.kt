@@ -52,6 +52,8 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 		const val MAIN_MENU = 3
 		const val LAUNCHER = 4
 		const val DELETE = 5
+
+		private const val DESCRIPTION_FORMAT = "d MMM yyyy, HH:mm"
 	}
 
 	private val theme = ThemePreference.load(context)
@@ -264,7 +266,9 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 			ellipsize = TextUtils.TruncateAt.END
 		})
 		text.addView(TextView(context).apply {
-			this.text = listOfNotNull(if (save.autosave) "Autosave" else "Slot ${save.slot}", save.date.ifEmpty { null }).joinToString(" · ")
+			// Saves made here are named after their date already
+			val date = save.date.ifEmpty { null }?.takeUnless { save.description == newDescriptionOf(it) }
+			this.text = listOfNotNull(if (save.autosave) "Autosave" else "Slot ${save.slot}", date).joinToString(" · ")
 			typeface = regular
 			textSize = 13f
 			setTextColor(theme.muted.toArgb())
@@ -287,7 +291,13 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 		}
 	}
 
-	private fun newDescription(): String = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
+	private fun newDescription(): String = SimpleDateFormat(DESCRIPTION_FORMAT, Locale.getDefault()).format(Date())
+
+	// The name a save made here at the date ScummVM reports ("2026-12-18 00:48") would have
+	private fun newDescriptionOf(date: String): String? = runCatching {
+		SimpleDateFormat(DESCRIPTION_FORMAT, Locale.getDefault())
+			.format(SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(date)!!)
+	}.getOrNull()
 
 	// A pill button that shows when it is selected; with [confirm] it asks to be pressed
 	// again. It joins the last line of [rows]

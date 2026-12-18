@@ -135,8 +135,15 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 
 	@Override
 	public void onDisplayRemoved(int displayId) {
-		if (_presentation != null && _presentation.getDisplay().getDisplayId() == displayId)
+		if (_presentation != null && _presentation.getDisplay().getDisplayId() == displayId) {
 			dismiss();
+			// The in-game menu was on it: ScummVM's own menu takes over on the top screen,
+			// so the paused game can still be resumed
+			if (_menuState != null) {
+				_menuState = null;
+				_scummvm.duoMenuCommand(app.scummvmduo.frontend.InGameMenu.MAIN_MENU, -1, null);
+			}
+		}
 		if (_started)
 			show();
 	}
@@ -158,6 +165,15 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			SurfaceView view = new SurfaceView(getContext());
 			view.getHolder().addCallback(this);
 			view.setOnTouchListener(this);
+			// The whole screen, under the system bars too (a strip at the bottom stayed black)
+			if (getWindow() != null) {
+				getWindow().setDecorFitsSystemWindows(false);
+				android.view.WindowInsetsController insets = getWindow().getInsetsController();
+				if (insets != null) {
+					insets.hide(android.view.WindowInsets.Type.systemBars());
+					insets.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+				}
+			}
 			android.widget.FrameLayout root = new android.widget.FrameLayout(getContext());
 			root.addView(view);
 			_menu = new app.scummvmduo.frontend.InGameMenu(getContext(), (command, slot, description) -> {

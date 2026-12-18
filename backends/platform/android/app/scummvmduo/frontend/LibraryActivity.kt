@@ -157,6 +157,8 @@ class LibraryActivity : ComponentActivity() {
 	private var addResult by mutableStateOf<String?>(null)
 	/** A greyed-out game that was tapped: says why it doesn't start. */
 	private var unsupported by mutableStateOf<Game?>(null)
+	/** The game asked for while another one is still running, and that one's title. */
+	private var switching by mutableStateOf<Pair<Game, String>?>(null)
 	private val coverBitmaps = mutableStateMapOf<String, Bitmap>()
 	private lateinit var covers: Covers
 	private var coverJob: Job? = null
@@ -191,6 +193,20 @@ class LibraryActivity : ComponentActivity() {
 					)
 					addResult?.let { message ->
 						MessageDialog("Add folder", message, onDismiss = { addResult = null })
+					}
+					switching?.let { (game, runningTitle) ->
+						MessageDialog("$runningTitle is still running",
+							"Starting ${game.title} ends it, and anything you haven't saved is lost.",
+							dismissLabel = "Back to $runningTitle",
+							onDismiss = {
+								switching = null
+								ScummVMActivity.runningTarget()?.let { target ->
+									startActivity(Intent(this, ScummVMActivity::class.java).setData(Uri.parse("scummvm:$target")))
+								}
+							},
+							other = "Start ${game.title}",
+							onOther = { switching = null; play(game, replaceRunning = true) },
+							onCancel = { switching = null })
 					}
 					unsupported?.let { game ->
 						MessageDialog(game.title, "This game runs on ScummVM's \"${game.engineId}\" engine, which ScummVM Duo doesn't include yet. " +
@@ -304,10 +320,16 @@ class LibraryActivity : ComponentActivity() {
 		games = ScummVMIni.readGames(this)
 	}
 
-	private fun play(game: Game) {
+	private fun play(game: Game, replaceRunning: Boolean = false) {
 		if (!game.supported) {
 			addResult = null
 			unsupported = game
+			return
+		}
+		// Another game still runs in the background: starting this one ends it
+		val running = ScummVMActivity.runningTarget()
+		if (!replaceRunning && running != null && running != game.target) {
+			switching = game to (games.find { it.target == running }?.title ?: running)
 			return
 		}
 		Recent.add(this, game.target)
@@ -919,10 +941,13 @@ private fun DialogHeader(title: String, onBack: () -> Unit) {
 
 /** A short message with an OK button, in the library's style. */
 @Composable
-private fun MessageDialog(title: String, message: String, onDismiss: () -> Unit) {
+private fun MessageDialog(title: String, message: String, onDismiss: () -> Unit,
+		dismissLabel: String = "OK", other: String? = null, onOther: () -> Unit = {},
+		/** B or a tap outside; the main button's action unless given. */
+		onCancel: () -> Unit = onDismiss) {
 	val ok = remember { FocusRequester() }
 	LaunchedEffect(Unit) { runCatching { ok.requestFocus() } }
-	Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+	Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
 		Column(
 			modifier = Modifier
 				.width(640.dp)
@@ -931,7 +956,7 @@ private fun MessageDialog(title: String, message: String, onDismiss: () -> Unit)
 				.border(1.dp, TileHigh, RoundedCornerShape(18.dp))
 				.onPreviewKeyEvent { event ->
 					if (event.type == KeyEventType.KeyDown && event.key == Key.ButtonB) {
-						onDismiss()
+						onCancel()
 						true
 					} else false
 				}
@@ -940,9 +965,11 @@ private fun MessageDialog(title: String, message: String, onDismiss: () -> Unit)
 			ProvideTextStyle(LocalLibraryTheme.current.textStyle(MaterialTheme.typography.bodyMedium)) {
 				Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
 				Text(message, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 10.dp, bottom = 20.dp))
-				Row {
+				Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 					Spacer(Modifier.weight(1f))
-					PillButton("OK", onDismiss, primary = true, modifier = Modifier.focusRequester(ok))
+					if (other != null)
+						PillButton(other, onOther)
+					PillButton(dismissLabel, onDismiss, primary = true, modifier = Modifier.focusRequester(ok))
 				}
 			}
 		}

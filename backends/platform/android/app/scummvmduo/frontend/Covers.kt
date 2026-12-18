@@ -21,6 +21,9 @@ import java.net.URL
  * The app's developer credentials come from the build (BuildConfig); without
  * them, as in builds of forks, the library simply shows no covers.
  */
+/** What a miss marker holds; a new value makes every game look again. */
+private const val MISS_VERSION = "2"
+
 class Covers(context: Context) {
 	private val dir = File(context.filesDir, "covers").apply { mkdirs() }
 
@@ -49,7 +52,9 @@ class Covers(context: Context) {
 		if (coverFile(game).exists())
 			return false
 		val miss = missFile(game)
-		return !miss.exists() || System.currentTimeMillis() - miss.lastModified() > WEEK
+		// A marker from before the title fallback (empty) doesn't count
+		return !miss.exists() || miss.readText() != MISS_VERSION ||
+			System.currentTimeMillis() - miss.lastModified() > WEEK
 	}
 
 	/**
@@ -59,9 +64,25 @@ class Covers(context: Context) {
 	suspend fun fetch(game: Game): Boolean = withContext(Dispatchers.IO) {
 		if (!enabled)
 			return@withContext false
+		// ScummVM's full description first ("3 Skulls of the Toltecs (DOS/English)"),
+		// then the plain title, which matches more games
+		for (name in listOf(game.description, game.title).distinct()) {
+			when (lookup(game, name)) {
+				Lookup.FOUND -> return@withContext true
+				Lookup.FAILED -> return@withContext false
+				Lookup.MISSING -> {}
+			}
+		}
+		missFile(game).writeText(MISS_VERSION)
+		false
+	}
+
+	private enum class Lookup { FOUND, MISSING, FAILED }
+
+	private suspend fun lookup(game: Game, name: String): Lookup {
 		val query = Uri.Builder()
 			.appendQueryParameter("system_id", "scummvm")
-			.appendQueryParameter("name", game.description)
+			.appendQueryParameter("name", name)
 			.appendQueryParameter("media", "cover,boxfront")
 			.appendQueryParameter("softname", "ScummVM Duo " + BuildConfig.VERSION_NAME)
 			.build().encodedQuery
@@ -80,13 +101,11 @@ class Covers(context: Context) {
 					200 -> {
 						val body = JSONObject(conn.inputStream.bufferedReader().readText())
 						val cover = pickCover(body)
-						if (cover == null) {
-							missFile(game).writeText("")
-							return@withContext false
-						}
+						if (cover == null)
+							return Lookup.MISSING
 						download(cover, coverFile(game))
 						missFile(game).delete()
-						return@withContext true
+						return Lookup.FOUND
 					}
 					429, 503 -> {
 						val wait = conn.getHeaderField("Retry-After")?.trim()?.toIntOrNull() ?: (2 shl attempt)
@@ -95,17 +114,17 @@ class Covers(context: Context) {
 					else -> {
 						// 401/403: the app's credentials are not accepted; nothing to retry
 						android.util.Log.w("ScummVMDuo", "NeoAssets answered $status for ${game.target}")
-						return@withContext false
+						return Lookup.FAILED
 					}
 				}
 			} catch (e: Exception) {
 				android.util.Log.w("ScummVMDuo", "NeoAssets lookup of ${game.target} failed", e)
-				return@withContext false
+				return Lookup.FAILED
 			} finally {
 				conn.disconnect()
 			}
 		}
-		false
+		return Lookup.FAILED
 	}
 
 	// The first box cover the game has, else the first front of its box

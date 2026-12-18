@@ -1091,6 +1091,7 @@ public class ScummVMActivity extends Activity {
 
 		@Override
 		protected void setCurrentGame(String target) {
+			_runningTarget = target;
 			Uri data = null;
 			if (target != null) {
 				data = Uri.fromParts("scummvm", target, null);
@@ -1331,6 +1332,14 @@ public class ScummVMActivity extends Activity {
 	private Thread _scummvm_thread;
 	// ScummVM Duo: the lower screen of a dual-screen device
 	private LowerDisplay _lowerDisplay;
+
+	// ScummVM Duo: the game being played (null in ScummVM's launcher or when the
+	// activity is gone), so the library can warn before it starts another one
+	private static volatile String _runningTarget;
+
+	public static String runningTarget() {
+		return _runningTarget;
+	}
 
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
@@ -1606,6 +1615,7 @@ public class ScummVMActivity extends Activity {
 //		Log.d(ScummVM.LOG_TAG, "onDestroy");
 
 		super.onDestroy();
+		_runningTarget = null;
 
 		SAFFSTree.setIOBusyListener(null);
 
