@@ -1435,6 +1435,7 @@ public:
 protected:
 	void initScreens(int b, int h);
 	void updateSplitScreen();
+	bool lowerPanelSkipsScript(int script, int *lvarptr);
 	void updateSplitScreenElements();
 	void updateScreenSnapshot();
 	Common::String _lowerPanelSignature;

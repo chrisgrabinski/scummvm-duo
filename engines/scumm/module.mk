@@ -95,7 +95,9 @@ MODULE_OBJS := \
 	usage_bits.o \
 	util.o \
 	vars.o \
-	verbs.o
+	verbs.o \
+	dualscreen/comi-chest.o \
+	dualscreen/interface.o
 
 ifdef USE_IMGUI
 MODULE_OBJS += \
