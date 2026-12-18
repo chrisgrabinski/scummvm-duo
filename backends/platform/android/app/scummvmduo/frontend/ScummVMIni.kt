@@ -193,7 +193,11 @@ fun missingFolder(context: Context, path: String): Boolean {
 	val resolver = context.contentResolver
 	val tree = resolver.persistedUriPermissions.map { it.uri }.firstOrNull {
 		DocumentsContract.isTreeUri(it) && Uri.encode(DocumentsContract.getTreeDocumentId(it)) == parts[0]
-	} ?: return true
+	} ?: run {
+		android.util.Log.w("ScummVMDuo", "missing $path: no access to tree ${parts[0]} (have: " +
+			resolver.persistedUriPermissions.joinToString { Uri.encode(DocumentsContract.getTreeDocumentId(it.uri)) } + ")")
+		return true
+	}
 	return try {
 		var docId = DocumentsContract.getTreeDocumentId(tree)
 		for (name in parts.drop(1)) {
@@ -206,12 +210,17 @@ fun missingFolder(context: Context, path: String): Boolean {
 						found = c.getString(0)
 				}
 			} ?: return false // the provider didn't answer: don't call it missing
-			docId = found ?: return true
+			docId = found ?: run {
+				android.util.Log.w("ScummVMDuo", "missing $path: no \"$name\" in $docId")
+				return true
+			}
 		}
 		false
 	} catch (e: java.io.FileNotFoundException) {
+		android.util.Log.w("ScummVMDuo", "missing $path: $e")
 		true
 	} catch (e: SecurityException) {
+		android.util.Log.w("ScummVMDuo", "missing $path: $e")
 		true
 	} catch (e: Exception) {
 		false
