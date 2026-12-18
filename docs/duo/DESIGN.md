@@ -169,8 +169,25 @@ buttons). Games that report nothing use the plain stretched strip.
   inventories, taps on the lower screen, the Sam & Max script rule) and `comi-chest.cpp` (The Curse
   of Monkey Island's chest). ScummVM's own files (`gfx.cpp`, `input.cpp`, `object.cpp`,
   `script.cpp`, `scumm.cpp`, `scumm.h`) only keep the hook calls and declarations.
+- Which game shows what is one table, `engines/scumm/dualscreen/games.cpp` (`DualScreenGame`): the
+  interface style (classic versions 1–2, panel as in Monkey Island and Day of the Tentacle, boxes as
+  in Fate of Atlantis), what a tap on the lower screen does (items, Sam & Max's box script, The
+  Curse of Monkey Island's chest), the slot inventory numbers from the scripts, and a few
+  switches. A new game starts with a line there; games not in it get the defaults for their version.
 - Element roles are named (`OSystem::SplitScreenRole` in `common/system.h`); the values are the
   old group numbers.
 - Unit tests for the layout: `test/backends/split_screen_layout.h`, run by the "Unit tests" job of
   `.github/workflows/duo-android.yml` (`./configure --backend=null --disable-all-engines && make test`).
+
+## Screenshot checks
+
+`devtools/duo/screenshots.sh` starts games at saves on a device over adb (link
+`scummvm:<target>#slot=<n>`), takes both screens, and compares them with an earlier run (SSIM with
+ffmpeg):
+
+    devtools/duo/screenshots.sh capture shots.txt before/   # with the old build
+    devtools/duo/screenshots.sh capture shots.txt after/    # with the new one
+    devtools/duo/screenshots.sh compare before/ after/
+
+`shots.txt` lists one shot per line (name, target, save slot, optional wait); the saves are your own.
 
