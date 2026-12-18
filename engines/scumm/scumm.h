@@ -1450,8 +1450,9 @@ protected:
 	virtual void handleLowerScreenTouch(Common::Point p, int what);
 	OSystem::ScreenSnapshotMode _screenSnapshotMode = OSystem::kSnapshotOff;
 	virtual void addSplitScreenInventory(Common::Array<OSystem::SplitScreenElement> &elements) {}
-	// All the inventory items of the games with a slot inventory, see kSplitInventories
+	// All the inventory items of the games with a slot inventory, see dualscreen/games.cpp
 	const SplitInventory *splitInventory() const;
+	bool splitIconExists(int room, int obj);
 	bool addSplitScreenItems(Common::Array<OSystem::SplitScreenElement> &elements);
 	void renderSplitScreenItems(const SplitInventory &inv);
 	void tapSplitScreenItem(int index, bool right);

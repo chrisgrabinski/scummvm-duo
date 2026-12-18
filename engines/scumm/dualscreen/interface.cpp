@@ -284,6 +284,20 @@ const SplitInventory *ScummEngine::splitInventory() const {
 	return nullptr;
 }
 
+bool ScummEngine::splitIconExists(int room, int obj) {
+	if (obj <= 0)
+		return false;
+	const byte *roomptr = getResourceAddress(rtRoom, room);
+	if (!roomptr)
+		return false;
+	ResourceIterator obims(roomptr, (_game.features & GF_SMALL_HEADER) != 0);
+	while (const byte *obim = obims.findNext(MKTAG('O','B','I','M'))) {
+		if (getObjectIdFromOBIM(obim) == obj)
+			return true;
+	}
+	return false;
+}
+
 int ScummEngine::splitSlotObject(int slot) {
 	return _scummVars[splitInventory()->slotVar + slot];
 }
@@ -541,6 +555,10 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 			runObjectScript(_splitItems[i], 91, false, true, args);
 			icon = _scummVars[inv.iconVar];
 		}
+		// An icon the room lacks would stop the game (findObjectInRoom errors out): Fate of
+		// Atlantis named 1260 at its start, which room 96 doesn't have
+		if (icon && !splitIconExists(inv.iconRoom, icon))
+			icon = splitIconExists(inv.iconRoom, inv.defaultIcon) ? inv.defaultIcon : 0;
 		icons.push_back(icon);
 	}
 	_scummVars[inv.iconVar] = savedIcon;
