@@ -167,7 +167,7 @@ public:
 		_y = (g_system->getOverlayHeight() - _h) / 2;
 		new GUI::StaticTextWidget(this, line, line, _w - 2 * line, line, title, Graphics::kTextAlignCenter);
 		new GUI::StaticTextWidget(this, line, 2 * line, _w - 2 * line, line, hint, Graphics::kTextAlignCenter,
-		                          Common::U32String(), ThemeEngine::kFontStyleNormal);
+		                          Common::U32String(), GUI::ThemeEngine::kFontStyleNormal);
 	}
 
 	Result result() const { return _result; }
