@@ -94,7 +94,7 @@ public:
 		if (_hasSentence) {
 			const float scale = MIN<float>((float)areaW / _gameWidth, pitch / kRowUnits);
 			for (uint i = 0; i < _elements.size(); i++) {
-				if (_elements[i].group != 0)
+				if (_elements[i].group != OSystem::kSplitSentence)
 					continue;
 				Cell c;
 				c.linear = false;
@@ -246,12 +246,12 @@ private:
 		_regionMode = false;
 		for (uint i = 0; i < _elements.size(); i++) {
 			const uint8 g = _elements[i].group;
-			if (g >= 4)
+			if (g >= OSystem::kSplitVerbBox)
 				_regionMode = true;
-			else if (g == 0)
+			else if (g == OSystem::kSplitSentence)
 				_hasSentence = true;
 			else
-				_blocks[g == 1 ? 0 : 1].idx.push_back(i);
+				_blocks[g == OSystem::kSplitVerb ? 0 : 1].idx.push_back(i);
 		}
 
 		for (int b = 0; b < 2; b++) {
@@ -454,8 +454,8 @@ private:
 		        Common::Rect((int)dx0, (int)top, (int)(dx1 + 0.5f), bottom), Common::Rect(), false);
 	}
 
-	// Shows the inventory items (group 8) in a grid of as many rows and columns as fit in the
-	// area with cells at least as large as the empty slot (group 9) at scale s, made smaller only
+	// Shows the inventory items (kSplitItemImage) in a grid of as many rows and columns as fit in the
+	// area with cells at least as large as the empty slot (kSplitEmptySlotImage) at scale s, made smaller only
 	// when the items would not fit. The cells grow to fill the area; each is filled with the
 	// background of the empty slot, leaving a thin black border, and has its icon centered.
 	/** The item grid has this many columns; more items than fit scroll. */
@@ -522,27 +522,27 @@ private:
 		}
 	}
 
-	// Shows the verb box (group 4, with its texts in group 6) above the inventory
-	// box (group 5), both at the bottom of the area under the sentence line.
+	// Shows the verb box (kSplitVerbBox, with its texts, kSplitVerbText) above the inventory
+	// box (kSplitInventoryBox), both at the bottom of the area under the sentence line.
 	void computeRegions(const Common::Rect &area) {
 		Common::Rect sentence, boxes[2], emptySlot, arrows[2];
 		bool hasSentence = false, hasBox[2] = { false, false }, hasEmptySlot = false;
 		Common::Array<Common::Rect> texts, slots, items;
 		for (uint i = 0; i < _elements.size(); i++) {
 			const uint8 g = _elements[i].group;
-			if (g == 7)
-				slots.push_back(_elements[i].src); // Inventory slots, inside the group 5 box
-			else if (g == 8)
+			if (g == OSystem::kSplitInventorySlot)
+				slots.push_back(_elements[i].src); // Inventory slots, inside the kSplitInventoryBox
+			else if (g == OSystem::kSplitItemImage)
 				items.push_back(_elements[i].src); // Inventory items, in the lower screen image
-			else if (g == 9)
+			else if (g == OSystem::kSplitEmptySlotImage)
 				unite(emptySlot, hasEmptySlot, _elements[i].src);
-			else if (g == 10 || g == 11)
-				arrows[g - 10] = _elements[i].src; // The game's arrows that scroll the slots, in the lower screen image
-			else if (g == 0)
+			else if (g == OSystem::kSplitScrollUpImage || g == OSystem::kSplitScrollDownImage)
+				arrows[g - OSystem::kSplitScrollUpImage] = _elements[i].src; // The game's arrows that scroll the slots, in the lower screen image
+			else if (g == OSystem::kSplitSentence)
 				unite(sentence, hasSentence, _elements[i].src);
-			else if (g == 4 || g == 5)
-				unite(boxes[g - 4], hasBox[g - 4], _elements[i].src);
-			else if (g == 6) {
+			else if (g == OSystem::kSplitVerbBox || g == OSystem::kSplitInventoryBox)
+				unite(boxes[g - OSystem::kSplitVerbBox], hasBox[g - OSystem::kSplitVerbBox], _elements[i].src);
+			else if (g == OSystem::kSplitVerbText) {
 				texts.push_back(_elements[i].src);
 				unite(boxes[0], hasBox[0], _elements[i].src);
 			}

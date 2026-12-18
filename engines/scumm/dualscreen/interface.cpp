@@ -62,13 +62,13 @@ void ScummEngine_v2::addSplitScreenInventory(Common::Array<OSystem::SplitScreenE
 		const int chars = MIN<int>(strlen((const char *)name), 18);
 		if (chars == 0)
 			continue;
-		e.group = 2;
+		e.group = OSystem::kSplitInventoryItem;
 		e.src = Common::Rect(_mouseOverBoxesV2[i].rect.left, _mouseOverBoxesV2[i].rect.top + top,
 		                     _mouseOverBoxesV2[i].rect.left + chars * 8, _mouseOverBoxesV2[i].rect.bottom + top);
 		elements.push_back(e);
 	}
 
-	e.group = 3;
+	e.group = OSystem::kSplitInventoryArrow;
 	if (_inventoryOffset > 0) {
 		e.src = _mouseOverBoxesV2[kInventoryUpArrow].rect;
 		e.src.translate(0, top);
@@ -392,10 +392,10 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 	}
 
 	OSystem::SplitScreenElement e;
-	e.group = 9; // The empty slot
+	e.group = OSystem::kSplitEmptySlotImage; // The empty slot
 	e.src = Common::Rect(0, 0, inv->w, inv->h);
 	elements.push_back(e);
-	e.group = 8; // The items
+	e.group = OSystem::kSplitItemImage; // The items
 	for (uint i = 0; i < _splitItems.size(); i++) {
 		const int x = (i + 1) * kSplitItemPitch;
 		e.src = Common::Rect(x + inv->left, inv->top, x + inv->right, inv->bottom);
@@ -405,7 +405,7 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 		// The arrows, after the items: the backend scrolls its grid with them
 		for (int a = 0; a < 2; a++) {
 			const int x = (_splitItems.size() + 1 + a) * kSplitItemPitch;
-			e.group = 10 + a;
+			e.group = OSystem::kSplitScrollUpImage + a;
 			e.src = Common::Rect(x, 0, x + _splitArrowW[a], _splitArrowH[a]);
 			elements.push_back(e);
 		}
@@ -754,7 +754,7 @@ void ScummEngine::updateSplitScreenElements() {
 	}
 
 	if (_game.version <= 2) {
-		e.group = 0;
+		e.group = OSystem::kSplitSentence;
 		e.src = Common::Rect(0, vs.topline, _screenWidth, vs.topline + 8);
 		elements.push_back(e);
 	}
@@ -769,20 +769,20 @@ void ScummEngine::updateSplitScreenElements() {
 
 			e.src = v.curRect;
 			if (_game.version <= 2) {
-				e.group = 1;
+				e.group = OSystem::kSplitVerb;
 			} else if (!dialog && v.type != kImageVerbType && v.curRect.top < vs.topline + 8) {
 				_splitSentenceRect = v.curRect;
 				continue;
 			} else if (monkey && dialog) {
 				if (v.type == kImageVerbType)
 					continue;
-				e.group = 1; // Lines of text, each in its own row
+				e.group = OSystem::kSplitVerb; // Lines of text, each in its own row
 			} else if (monkey) {
 				// Verbs are in the left 144 columns and the inventory, which is shown whole, at their right
 				if (v.type == kImageVerbType || v.curRect.left >= 144)
 					continue;
 				// Centered verbs are not always inside curRect: use the rectangle they were drawn in
-				e.group = 6;
+				e.group = OSystem::kSplitVerbText;
 				e.src = v.oldRect.isEmpty() ? v.curRect : v.oldRect;
 				e.src.left--;
 				e.src.right++;
@@ -795,7 +795,7 @@ void ScummEngine::updateSplitScreenElements() {
 				if (v.curRect.left >= 128) {
 					if (boxItems)
 						continue;
-					e.group = 5;
+					e.group = OSystem::kSplitInventoryBox;
 				} else
 					e.group = (v.type == kImageVerbType) ? 4 : 6; // 6: verb texts
 			}
@@ -808,14 +808,14 @@ void ScummEngine::updateSplitScreenElements() {
 		const int bottom = MIN<int>(_screenHeight, verbTexts.bottom + 2);
 		// The verbs of Day of the Tentacle are at the left edge of their plates: start the box
 		// at them, so that its columns are split between the texts
-		e.group = 4;
+		e.group = OSystem::kSplitVerbBox;
 		e.src = Common::Rect(_game.id == GID_TENTACLE ? verbTexts.left : 0, top, 144, bottom);
 		elements.push_back(e);
 		// All the items, not only the ones the game shows, drawn into the lower screen image;
 		// else the inventory box
 		const bool items = addSplitScreenItems(elements);
 		if (!items) {
-			e.group = 5;
+			e.group = OSystem::kSplitInventoryBox;
 			e.src = Common::Rect(144, top, _screenWidth, bottom);
 			elements.push_back(e);
 		}
@@ -823,7 +823,7 @@ void ScummEngine::updateSplitScreenElements() {
 		if (_game.id == GID_MONKEY2 && !items) {
 			// The inventory is a grid of slots, 40 by 24 pixels, at the right of two scroll arrow cells
 			// (always reported, as the arrows come and go); the box is stretched to the full width
-			e.group = 7;
+			e.group = OSystem::kSplitInventorySlot;
 			for (int row = 0; row < 2; row++) {
 				const int y = vs.topline + 8 + row * 24;
 				e.src = Common::Rect(144, y, 160, y + 24);
@@ -839,7 +839,7 @@ void ScummEngine::updateSplitScreenElements() {
 	if (_game.version > 2 && !dialog) {
 		if (_splitSentenceRect.isEmpty())
 			_splitSentenceRect = Common::Rect(0, vs.topline, _screenWidth, vs.topline + 8);
-		e.group = 0;
+		e.group = OSystem::kSplitSentence;
 		e.src = _splitSentenceRect;
 		elements.push_back(e);
 	}

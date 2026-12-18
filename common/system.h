@@ -655,9 +655,30 @@ public:
 	};
 
 	/**
-	 * A piece of interface text (a sentence line, verb or inventory entry)
-	 * located at \c src in the game screen. \c group is 0 for the sentence
-	 * line, 1 for verbs, 2 for inventory items and 3 for inventory scroll arrows.
+	 * What a split screen element is, so the backend can lay it out (see
+	 * SplitScreenElement::group).
+	 */
+	enum SplitScreenRole {
+		// Texts at their place in the game screen, laid out in rows and columns
+		kSplitSentence = 0,        ///< The sentence line
+		kSplitVerb = 1,            ///< A verb
+		kSplitInventoryItem = 2,   ///< An inventory entry (a name)
+		kSplitInventoryArrow = 3,  ///< An inventory scroll arrow
+		// The panels of games with a verb box and an inventory box, kept as drawn
+		kSplitVerbBox = 4,         ///< The verb box
+		kSplitInventoryBox = 5,    ///< The inventory box
+		kSplitVerbText = 6,        ///< A verb's text inside the verb box
+		kSplitInventorySlot = 7,   ///< A slot of the inventory box
+		// Drawn from the image set with setLowerScreenImage()
+		kSplitItemImage = 8,       ///< An inventory item, shown in a grid
+		kSplitEmptySlotImage = 9,  ///< How an empty slot of that grid looks
+		kSplitScrollUpImage = 10,  ///< The arrow that scrolls that grid up
+		kSplitScrollDownImage = 11 ///< The arrow that scrolls that grid down
+	};
+
+	/**
+	 * A piece of the game's interface located at \c src in the game screen;
+	 * \c group is its SplitScreenRole.
 	 */
 	struct SplitScreenElement {
 		Common::Rect src;
