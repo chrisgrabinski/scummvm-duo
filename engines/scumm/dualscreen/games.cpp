@@ -38,7 +38,7 @@ static const DualScreenGame kGames[] = {
 	{ GID_MONKEY,   kSplitStylePanel, kLowerTouchItems,       &kMonkey1, false, false, false, false, true  },
 	{ GID_MONKEY2,  kSplitStylePanel, kLowerTouchItems,       &kMonkey2, false, true,  false, false, false },
 	{ GID_INDY4,    kSplitStyleBoxes, kLowerTouchItems,       &kIndy4,   false, false, true,  false, true  },
-	{ GID_TENTACLE, kSplitStylePanel, kLowerTouchItems,       &kTentacle,true,  false, false, false, false },
+	{ GID_TENTACLE, kSplitStylePanel, kLowerTouchItems,       &kTentacle,true,  false, false, false, true  },
 	{ GID_SAMNMAX,  kSplitStyleNone,  kLowerTouchPanelScript, nullptr,   false, false, false, true,  false },
 	{ GID_CMI,      kSplitStyleNone,  kLowerTouchChest,       nullptr,   false, false, false, false, false },
 };

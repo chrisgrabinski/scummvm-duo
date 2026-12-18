@@ -753,9 +753,10 @@ public:
 		Common::U32String sentence;
 		Common::Array<LowerInterfaceVerb> verbs; ///< In the game's order: by rows, then columns
 		int items = 0;            ///< Items, drawn in the image set with setLowerInterfaceItems()
+		int character = 0;        ///< The actor played (VAR_EGO), for styles per character (Day of the Tentacle)
 
 		bool operator==(const LowerInterface &other) const {
-			return mode == other.mode && items == other.items && game == other.game && sentence == other.sentence && verbs == other.verbs;
+			return mode == other.mode && items == other.items && character == other.character && game == other.game && sentence == other.sentence && verbs == other.verbs;
 		}
 		bool operator!=(const LowerInterface &other) const { return !(*this == other); }
 	};

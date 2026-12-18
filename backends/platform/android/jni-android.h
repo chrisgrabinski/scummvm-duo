@@ -97,7 +97,7 @@ public:
 	static void duoMenuHide();
 	// ScummVM Duo: the lower screen's own interface (duo-interface.cpp)
 	static void duoInterface(int mode, const Common::String &game, const Common::U32String &sentence, const Common::Array<int> &verbIds,
-	                         const Common::Array<Common::U32String> &verbNames, const Common::Array<bool> &verbActive, int items);
+	                         const Common::Array<Common::U32String> &verbNames, const Common::Array<bool> &verbActive, int items, int character);
 	static void duoInterfaceItems(const Common::Array<uint32> &pixels, int width, int height, int cells);
 	static void duoInterfaceTap(JNIEnv *env, jobject self, jint what, jint id);
 	static void showOnScreenControls(int enableMask);

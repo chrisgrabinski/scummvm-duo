@@ -31,6 +31,8 @@ class LowerInterfaceState(
 	val verbNames: Array<String>,
 	val verbActive: BooleanArray,
 	val items: Int,
+	/** The actor played (VAR_EGO): a layout may have a style per character. */
+	val character: Int = 0,
 ) {
 	/** The same, without the verbs [hidden] names. */
 	fun withoutVerbs(hidden: Set<Int>): LowerInterfaceState {
@@ -38,7 +40,7 @@ class LowerInterfaceState(
 			return this
 		val keep = verbIds.indices.filter { verbIds[it] !in hidden }
 		return LowerInterfaceState(mode, game, sentence, keep.map { verbIds[it] }.toIntArray(),
-			keep.map { verbNames[it] }.toTypedArray(), keep.map { verbActive[it] }.toBooleanArray(), items)
+			keep.map { verbNames[it] }.toTypedArray(), keep.map { verbActive[it] }.toBooleanArray(), items, character)
 	}
 
 	companion object {
@@ -93,11 +95,16 @@ class LowerInterfaceStyle(json: JSONObject) {
 		private val layouts = mapOf(
 			"atlantis" to R.raw.duo_layout_atlantis,
 			"monkey" to R.raw.duo_layout_monkey,
+			"tentacle" to R.raw.duo_layout_tentacle,
 		)
 
-		fun load(context: Context, game: String): LowerInterfaceStyle? {
+		/** The style of [game]; with "characters", the one for [character] (an actor number) over it. */
+		fun load(context: Context, game: String, character: Int = 0): LowerInterfaceStyle? {
 			return try {
-				readLayout(context, game, 0)?.let { LowerInterfaceStyle(it) }
+				readLayout(context, game, 0)?.let { json ->
+					json.optJSONObject("characters")?.optJSONObject(character.toString())?.let { merge(json, it) }
+					LowerInterfaceStyle(json)
+				}
 			} catch (e: Exception) {
 				android.util.Log.w("ScummVMDuo", "Layout of $game: $e")
 				null
@@ -195,9 +202,10 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	val isActive: Boolean get() = visibility == VISIBLE
 
 	fun setState(next: LowerInterfaceState?) {
-		if (next != null && next.game.isNotEmpty() && next.game != styleGame) {
-			styleGame = next.game
-			style = LowerInterfaceStyle.load(context, next.game)
+		val key = next?.let { "${it.game}#${it.character}" }
+		if (next != null && next.game.isNotEmpty() && key != styleGame) {
+			styleGame = key
+			style = LowerInterfaceStyle.load(context, next.game, next.character)
 		}
 		state = style?.let { s -> next?.withoutVerbs(s.hiddenVerbs) } ?: next
 		// Blank needs no style: the lower screen is black there (cutscenes, the map)

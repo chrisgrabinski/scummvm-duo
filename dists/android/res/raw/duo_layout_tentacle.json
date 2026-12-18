@@ -1,0 +1,43 @@
+{
+  "comment": "Day of the Tentacle: the Fate of Atlantis design with one colour theme per kid (Chris, 2026-12-18). characters: by actor number (VAR_EGO), each over the rest of this file. Bernard's hover is the CSS default (halfway between tile-color and tile-color-active), so it isn't set.",
+  "base": "atlantis",
+  "surface": "#000000",
+  "section-border-color": "#000000",
+  "tile-border-width": 0,
+  "tile-border-light": "transparent",
+  "tile-border-shadow": "transparent",
+  "characters": {
+    "1": {
+      "comment": "Bernard",
+      "action-color": "#0055aa",
+      "tile-bg": "#180012",
+      "tile-color": "#004499",
+      "tile-color-active": "#ff8822",
+      "tile-shadow-color": "#550055",
+      "tile-shadow-color-hover": "#770077",
+      "tile-shadow-color-active": "#aa0000"
+    },
+    "2": {
+      "comment": "Hoagie",
+      "action-color": "#78b830",
+      "tile-bg": "#000000",
+      "tile-color": "#3d7a1c",
+      "tile-color-active": "#ff2828",
+      "tile-color-hover": "#78b830",
+      "tile-shadow-color": "#162e0a",
+      "tile-shadow-color-hover": "#254a12",
+      "tile-shadow-color-active": "#4a0808"
+    },
+    "3": {
+      "comment": "Laverne",
+      "action-color": "#36a8b8",
+      "tile-bg": "#000000",
+      "tile-color": "#28748a",
+      "tile-color-active": "#f2e43b",
+      "tile-color-hover": "#52c6d4",
+      "tile-shadow-color": "#102a46",
+      "tile-shadow-color-hover": "#1a3f66",
+      "tile-shadow-color-active": "#3b3508"
+    }
+  }
+}

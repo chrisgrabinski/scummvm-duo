@@ -1033,12 +1033,12 @@ public class ScummVMActivity extends Activity {
 
 		@Override
 		protected void duoInterface(int mode, String game, String sentence, int[] verbIds, String[] verbNames,
-		                            boolean[] verbActive, int items) {
+		                            boolean[] verbActive, int items, int character) {
 			final LowerDisplay lower = _lowerDisplay;
 			if (lower == null)
 				return;
 			final app.scummvmduo.frontend.LowerInterfaceState state =
-				new app.scummvmduo.frontend.LowerInterfaceState(mode, game, sentence, verbIds, verbNames, verbActive, items);
+				new app.scummvmduo.frontend.LowerInterfaceState(mode, game, sentence, verbIds, verbNames, verbActive, items, character);
 			runOnUiThread(new Runnable() {
 				public void run() {
 					lower.setInterface(state);

@@ -892,13 +892,14 @@ void ScummEngine::updateSplitScreen() {
 
 // ScummVM Duo: the lower screen drawn by the app in a style of its own, for games with
 // drawn items: the verb box of Fate of Atlantis (kSplitStyleBoxes) or the verbs at the left
-// of Monkey Island (kSplitStylePanel), and all the items. In conversations, whose lines
+// of Monkey Island and Day of the Tentacle (kSplitStylePanel), and all the items. In conversations, whose lines
 // replace the verbs and hide the items, the lower screen stays as before.
 void ScummEngine::updateLowerInterface(bool items) {
 	const VirtScreen &vs = _virtscr[kVerbVirtScreen];
 	const int verbsRight = dualScreenGame(_game).style == kSplitStylePanel ? 144 : 128;
 	OSystem::LowerInterface next;
 	next.game = _game.gameid;
+	next.character = VAR(VAR_EGO);
 
 	struct Placed {
 		Common::Rect rect;
