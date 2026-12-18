@@ -190,7 +190,8 @@ object ScummVMIni {
 fun missingFolder(context: Context, path: String): String? {
 	if (!path.startsWith("/saf/"))
 		return null
-	val parts = path.removePrefix("/saf/").split('/').filter { it.isNotEmpty() && it != "." }
+	// scummvm.ini keeps names with characters such as '%' (all SAF tree ids) punycode-encoded
+	val parts = path.removePrefix("/saf/").split('/').filter { it.isNotEmpty() && it != "." }.map { punycodeDecodeFilename(it) }
 	if (parts.isEmpty())
 		return null
 	val resolver = context.contentResolver
@@ -222,4 +223,98 @@ fun missingFolder(context: Context, path: String): String? {
 	} catch (e: Exception) {
 		null
 	}
+}
+
+/**
+ * ScummVM's punycode_decodefilename() (common/punycode.cpp): "xn--" names are punycode
+ * (RFC 3492), and in them 0x81 escapes characters a file name can't hold (0x81 c means
+ * c - 0x80; 0x81 0x79 is 0x81 itself). Anything else, or anything malformed, stays as it is.
+ */
+fun punycodeDecodeFilename(src: String): String {
+	if (!src.startsWith("xn--"))
+		return src
+	val s = src.substring(4)
+	if (s.any { it.code >= 0x80 })
+		return src
+	// The insertions follow the last '-'; a tail that isn't punycode is kept as it is
+	var start = s.lastIndexOf('-').let { if (it < 0) 0 else it + 1 }
+	var tail = s.length
+	while (true) {
+		var p = start
+		while (p < tail && (s[p] in '0'..'9' || s[p] in 'a'..'z'))
+			p++
+		if (p == tail)
+			break
+		if (s[p] == '.') {
+			tail = p
+			break
+		}
+		if (start == 0)
+			return src
+		start--
+		tail = start
+		while (start > 0 && s[start - 1] != '-')
+			start--
+	}
+	val points = s.substring(0, if (start == 0) 0 else start - 1).map { it.code }.toMutableList()
+	fun digit(c: Char): Long = when (c) {
+		in '0'..'9' -> 26L + (c - '0')
+		in 'a'..'z' -> (c - 'a').toLong()
+		in 'A'..'Z' -> (c - 'A').toLong()
+		else -> -1L
+	}
+	fun adapt(delta0: Long, numPoints: Int, first: Boolean): Long {
+		var delta = if (first) delta0 / 700 else delta0 / 2
+		delta += delta / numPoints
+		var k = 0L
+		while (delta > 455) {
+			delta /= 35
+			k += 36
+		}
+		return k + 36 * delta / (delta + 38)
+	}
+	var i = 0L
+	var n = 128L
+	var bias = 72L
+	var si = start
+	while (si < tail) {
+		val orgI = i
+		var w = 1L
+		var k = 36L
+		while (true) {
+			if (si >= tail)
+				return src
+			val d = digit(s[si++])
+			if (d < 0 || d > (Int.MAX_VALUE - i) / w)
+				return src
+			i += d * w
+			val t = if (k <= bias) 1L else if (k >= bias + 26) 26L else k - bias
+			if (d < t)
+				break
+			w *= 36 - t
+			k += 36
+		}
+		bias = adapt(i - orgI, points.size + 1, orgI == 0L)
+		n += i / (points.size + 1)
+		if (n > 0x10FFFF)
+			return src
+		i %= (points.size + 1)
+		points.add(i.toInt(), n.toInt())
+		i++
+	}
+	val out = StringBuilder()
+	var j = 0
+	while (j < points.size) {
+		val c = points[j]
+		if (c == 0x81 && j + 1 < points.size) {
+			val next = points[j + 1]
+			out.appendCodePoint(if (next == 0x79) 0x81 else next - 0x80)
+			j += 2
+		} else {
+			out.appendCodePoint(c)
+			j++
+		}
+	}
+	out.append(s.substring(tail))
+	return out.toString()
 }
