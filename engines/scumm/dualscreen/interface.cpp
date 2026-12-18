@@ -523,8 +523,8 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 			runObjectScript(_splitItems[i], 91, false, true, args);
 			icon = _scummVars[inv.iconVar];
 		}
-		// An icon the room lacks would stop the game (findObjectInRoom errors out): Fate of
-		// Atlantis named 1260 at its start, which room 96 doesn't have
+		// An icon the room lacks would stop the game (findObjectInRoom errors out), as Fate
+		// of Atlantis did while its table named the wrong room
 		if (icon && !splitIconExists(inv.iconRoom, icon))
 			icon = splitIconExists(inv.iconRoom, inv.defaultIcon) ? inv.defaultIcon : 0;
 		icons.push_back(icon);
