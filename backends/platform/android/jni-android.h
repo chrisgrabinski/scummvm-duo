@@ -22,10 +22,11 @@
 #ifndef _ANDROID_JNI_H_
 #define _ANDROID_JNI_H_
 
-#include "backends/platform/android/duo-menu.h"
 #include <jni.h>
 #include <semaphore.h>
 #include <pthread.h>
+
+#include "backends/platform/android/duo-menu.h"
 
 #include "common/fs.h"
 #include "common/archive.h"
