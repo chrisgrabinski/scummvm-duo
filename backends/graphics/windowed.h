@@ -668,9 +668,25 @@ protected:
 			const int sceneX = safeArea.left + (safeArea.width() - sceneW) / 2;
 			const int sceneY = safeArea.top + (safeArea.height() - sceneH) / 2;
 			_splitTopRect = Common::Rect(sceneX, sceneY, sceneX + MAX(sceneW, 1), sceneY + MAX(sceneH, 1));
-			_splitBottomRect = Common::Rect(0, _windowHeight, _windowWidth, _windowHeight + lowerDisplayVirtualHeight());
-			if (_splitScreenPanel)
+			const int lowerH = lowerDisplayVirtualHeight();
+			_splitBottomRect = Common::Rect(0, _windowHeight, _windowWidth, _windowHeight + lowerH);
+			if (_splitScreenPanel) {
 				_splitLayout.compute(_splitBottomRect, gameW);
+			} else {
+				// Without a layout of its own (e.g. Indiana Jones 3) the interface rows are shown
+				// whole: keep their aspect ratio and center them, rather than stretch a strip of
+				// some 50 rows over the whole display
+				const int rows = gameH - _splitScreenRow;
+				int w = _windowWidth;
+				int h = (int)((int64)w * rows / gameW);
+				if (h > lowerH) {
+					h = lowerH;
+					w = (int)((int64)h * gameW / MAX(rows, 1));
+				}
+				const int x = (_windowWidth - w) / 2;
+				const int y = _windowHeight + (lowerH - h) / 2;
+				_splitBottomRect = Common::Rect(x, y, x + MAX(w, 1), y + MAX(h, 1));
+			}
 			return;
 		}
 		const int bottomRows = gameH - _splitScreenRow;
