@@ -89,6 +89,11 @@ jobs:
         run: |
           cd build
           make -j"$(nproc)"
+          # Gradle strips native libraries only with the NDK named in build.gradle, which this
+          # image doesn't have: strip here (symbols and debug info, ~45 of 170 MB)
+          ls -l libscummvm.so
+          "$ANDROID_TOOLCHAIN/bin/llvm-strip" --strip-unneeded libscummvm.so
+          ls -l libscummvm.so
           make androidrelease
           command -v ccache >/dev/null && ccache -s || true
 
