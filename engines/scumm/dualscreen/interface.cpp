@@ -22,13 +22,15 @@
 // ScummVM Duo: the interface on the lower screen. Where the verbs, the
 // sentence line and the inventory are, for the backend to lay them out
 // (OSystem::setSplitScreenElements), the games with a slot inventory drawn
-// item by item, and taps on the lower screen. Called from hooks in verbs.cpp,
+// item by item, and taps on the lower screen; which game does what is in
+// games.cpp. Called from hooks in verbs.cpp,
 // gfx.cpp, input.cpp and script.cpp; see docs/duo/DESIGN.md.
 
 #include "common/algorithm.h"
 #include "common/config-manager.h"
 #include "scumm/actor.h"
 #include "scumm/charset.h"
+#include "scumm/dualscreen/games.h"
 #include "scumm/he/intern_he.h"
 #include "scumm/object.h"
 #include "scumm/resource.h"
@@ -86,7 +88,7 @@ void ScummEngine_v2::addSplitScreenInventory(Common::Array<OSystem::SplitScreenE
 void ScummEngine::updateScreenSnapshot() {
 	finishLowerScreen();
 
-	if (_game.id != GID_SAMNMAX || !g_system->hasFeature(OSystem::kFeatureSplitScreen))
+	if (!dualScreenGame(_game).snapshotPanel || !g_system->hasFeature(OSystem::kFeatureSplitScreen))
 		return;
 
 	const int kBoxObject = 995;
@@ -240,48 +242,14 @@ void ScummEngine_v6::renderLowerPanel() {
 	image.free();
 }
 
-// The games below show a few inventory items at a time, in slot verbs scrolled by two arrow
-// verbs. Their inventory script fills the slots from the first row shown, puts the object of each
-// slot in a variable (an array in Day of the Tentacle) and draws the slot with the object of the
-// icon room that the item's verb 91 names (defaultIcon if it has none), or with emptyIcon. All
-// numbers are from the games' scripts (Monkey Island and Monkey Island 2: global script 9, Fate
-// of Atlantis: global script 10, Day of the Tentacle: the inventory script).
-//
-// For the split screen, all the items are drawn, as the game draws a slot, into the lower screen
-// image: one cell every kSplitItemPitch pixels, after one for the empty slot. A tap on an item
-// scrolls the game's slots to it and clicks its slot.
-struct SplitInventory {
-	byte gameId;
-	int scriptVar;      // Holds the number of the inventory script
-	int keepArg;        // The argument of the inventory script that keeps the row shown
-	int scrollVar;      // The first row shown
-	int perRow;
-	int slotVar;        // The object of slot k is in this variable + k
-	int firstVerb, numSlots, arrowVerb;
-	int iconVar, iconRoom, emptyIcon, defaultIcon;
-	int w, h;           // Of a slot
-	int left, top, right, bottom; // The part of a slot that is drawn, without its black edges
-	int hiddenClass;    // Items of this class are not shown
-};
-
-static const SplitInventory kSplitInventories[] = {
-	{ GID_MONKEY,   34,  0, 118, 4, 133, 200,  8, 208, 376, 99, 1032, 1031, 40, 24, 1, 1, 39, 23, 0 },
-	{ GID_MONKEY2,  34,  0, 119, 4, 134, 200,  8, 208, 302, 94,  956,  897, 40, 24, 1, 1, 39, 23, 0 },
-	{ GID_INDY4,   342,  1, 126, 5, 141, 101, 10, 111, 161, 96,    0, 1261, 32, 24, 0, 0, 32, 24, 30 },
-	{ GID_TENTACLE, 34,  0,   0, 3,   0, 200,  6, 208, 186, 60,  624,  624, 40, 24, 1, 0, 39, 22, 0 }
-};
-
 static const int kSplitItemPitch = 48;
 
 const SplitInventory *ScummEngine::splitInventory() const {
 	if (_game.version < 5 || (_game.features & GF_SMALL_HEADER))
 		return nullptr;
-	for (uint i = 0; i < ARRAYSIZE(kSplitInventories); i++) {
-		// Only where the scripts are the ones described: the inventory script is set
-		if (kSplitInventories[i].gameId == _game.id && _scummVars[kSplitInventories[i].scriptVar])
-			return &kSplitInventories[i];
-	}
-	return nullptr;
+	// Only where the scripts are the ones described: the inventory script is set
+	const SplitInventory *inv = dualScreenGame(_game).inventory;
+	return (inv && _scummVars[inv->scriptVar]) ? inv : nullptr;
 }
 
 bool ScummEngine::splitIconExists(int room, int obj) {
@@ -363,8 +331,8 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 		const int obj = findInventory(ego, i);
 		if (!obj || (inv->hiddenClass && getClass(obj, inv->hiddenClass)))
 			continue;
-		// Fate of Atlantis keeps this one out of its slots
-		if (_game.id == GID_INDY4 && obj == 933 && getClass(obj, 158))
+		// Fate of Atlantis keeps one out of its slots
+		if (inv->keptOut && obj == inv->keptOut && getClass(obj, inv->keptOutClass))
 			continue;
 		items.push_back(obj);
 	}
@@ -649,18 +617,19 @@ void ScummEngine::handleLowerScreenTouch(Common::Point p, int what) {
 }
 
 void ScummEngine_v6::handleLowerScreenTouch(Common::Point p, int what) {
-	if (_game.id == GID_TENTACLE) {
+	const LowerTouch touch = dualScreenGame(_game).touch;
+	if (touch == kLowerTouchItems) {
 		ScummEngine::handleLowerScreenTouch(p, what);
 		return;
 	}
 
-	if (_game.id == GID_SAMNMAX && what != 0)
+	if (touch == kLowerTouchPanelScript && what != 0)
 		return;
 
 	if (what == 4) {
 		// The pointer moved over the lower screen: the chest reacts to hovering, with a different cursor
 		const bool hovering = _scummVars[312] == 3 && _chestTapFrames > 0;
-		if (_game.id == GID_CMI && _chestOnLower && !_lowerDown && (_scummVars[312] == 1 || hovering)) {
+		if (touch == kLowerTouchChest && _chestOnLower && !_lowerDown && (_scummVars[312] == 1 || hovering)) {
 			// The game looks at the chest, not at the scene, only in its inventory mode: it is in it for a moment
 			_scummVars[312] = 3;
 			_chestTapFrames = 6;
@@ -674,7 +643,7 @@ void ScummEngine_v6::handleLowerScreenTouch(Common::Point p, int what) {
 		return;
 	}
 
-	if (_game.id == GID_CMI) {
+	if (touch == kLowerTouchChest) {
 		// The chest is the game's own: a press there is a click at the same position
 		const int kModeVar = 312;
 		if (what < 2) {
@@ -746,17 +715,19 @@ void ScummEngine_v6::handleLowerScreenTouch(Common::Point p, int what) {
 void ScummEngine::updateSplitScreenElements() {
 	if (!g_system->getFeatureState(OSystem::kFeatureSplitScreen))
 		return;
-	if (_game.version == 0 || (_game.version > 2 && _game.id != GID_INDY4 && _game.id != GID_MONKEY && _game.id != GID_MONKEY2 && _game.id != GID_TENTACLE))
+	const DualScreenGame &game = dualScreenGame(_game);
+	if (game.style == kSplitStyleNone)
 		return;
+	const bool classic = game.style == kSplitStyleClassic;
 	// Monkey Island (VGA), Monkey Island 2 and Day of the Tentacle have the verbs at the left and the inventory at their right
-	const bool monkey = _game.id == GID_MONKEY || _game.id == GID_MONKEY2 || _game.id == GID_TENTACLE;
+	const bool monkey = game.style == kSplitStylePanel;
 
 	const VirtScreen &vs = _virtscr[kVerbVirtScreen];
 	Common::Array<OSystem::SplitScreenElement> elements;
 	OSystem::SplitScreenElement e;
 	Common::Rect verbTexts;
 	// Fate of Atlantis: all the items in place of the inventory box
-	const bool boxItems = _game.id == GID_INDY4 && addSplitScreenItems(elements);
+	const bool boxItems = game.itemsInBox && addSplitScreenItems(elements);
 
 	// A conversation replaces the verbs by lines of text, which are wider than the verb box
 	bool dialog = false;
@@ -771,13 +742,13 @@ void ScummEngine::updateSplitScreenElements() {
 		}
 	}
 
-	if (_game.version <= 2) {
+	if (classic) {
 		e.group = OSystem::kSplitSentence;
 		e.src = Common::Rect(0, vs.topline, _screenWidth, vs.topline + 8);
 		elements.push_back(e);
 	}
 
-	if (_game.version > 2 || (_userState & USERSTATE_IFACE_VERBS)) {
+	if (!classic || (_userState & USERSTATE_IFACE_VERBS)) {
 		for (int i = 1; i < _numVerbs; i++) {
 			const VerbSlot &v = _verbs[i];
 			if (!v.verbid || v.saveid || !v.curmode)
@@ -786,7 +757,7 @@ void ScummEngine::updateSplitScreenElements() {
 				continue;
 
 			e.src = v.curRect;
-			if (_game.version <= 2) {
+			if (classic) {
 				e.group = OSystem::kSplitVerb;
 			} else if (!dialog && v.type != kImageVerbType && v.curRect.top < vs.topline + 8) {
 				_splitSentenceRect = v.curRect;
@@ -815,7 +786,7 @@ void ScummEngine::updateSplitScreenElements() {
 						continue;
 					e.group = OSystem::kSplitInventoryBox;
 				} else
-					e.group = (v.type == kImageVerbType) ? 4 : 6; // 6: verb texts
+					e.group = (v.type == kImageVerbType) ? OSystem::kSplitVerbBox : OSystem::kSplitVerbText;
 			}
 			elements.push_back(e);
 		}
@@ -827,7 +798,7 @@ void ScummEngine::updateSplitScreenElements() {
 		// The verbs of Day of the Tentacle are at the left edge of their plates: start the box
 		// at them, so that its columns are split between the texts
 		e.group = OSystem::kSplitVerbBox;
-		e.src = Common::Rect(_game.id == GID_TENTACLE ? verbTexts.left : 0, top, 144, bottom);
+		e.src = Common::Rect(game.verbBoxFromTexts ? verbTexts.left : 0, top, 144, bottom);
 		elements.push_back(e);
 		// All the items, not only the ones the game shows, drawn into the lower screen image;
 		// else the inventory box
@@ -838,7 +809,7 @@ void ScummEngine::updateSplitScreenElements() {
 			elements.push_back(e);
 		}
 
-		if (_game.id == GID_MONKEY2 && !items) {
+		if (game.slotGrid && !items) {
 			// The inventory is a grid of slots, 40 by 24 pixels, at the right of two scroll arrow cells
 			// (always reported, as the arrows come and go); the box is stretched to the full width
 			e.group = OSystem::kSplitInventorySlot;
@@ -854,7 +825,7 @@ void ScummEngine::updateSplitScreenElements() {
 		}
 	}
 
-	if (_game.version > 2 && !dialog) {
+	if (!classic && !dialog) {
 		if (_splitSentenceRect.isEmpty())
 			_splitSentenceRect = Common::Rect(0, vs.topline, _screenWidth, vs.topline + 8);
 		e.group = OSystem::kSplitSentence;
@@ -862,7 +833,7 @@ void ScummEngine::updateSplitScreenElements() {
 		elements.push_back(e);
 	}
 
-	if (_game.version <= 2)
+	if (classic)
 		addSplitScreenInventory(elements);
 
 	if (_splitScreenElementsSent && elements == _splitScreenElements)
