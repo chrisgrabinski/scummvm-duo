@@ -27,7 +27,7 @@
    A merge of `upstream/master` into `duo` also works if you prefer not to rewrite history.
 
 3. Build and try the app again. Conflicts are most likely in `backends/graphics/windowed.h`,
-   `backends/graphics/opengl/opengl-graphics.cpp`, `engines/scumm/verbs.cpp` and
+   `backends/graphics/opengl/opengl-graphics.cpp`, the hooks in `engines/scumm/*.cpp` (the code in `engines/scumm/dualscreen/` is ours, but may need fixing when SCUMM internals change) and
    `common/system.h`.
 
 Sync every month or two, or when you want a specific upstream fix, so that each rebase stays
