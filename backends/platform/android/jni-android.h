@@ -32,7 +32,6 @@
 #include "common/archive.h"
 #include "common/array.h"
 #include "common/ustr.h"
-#include "common/system.h" // OSystem::LowerInterface
 
 namespace Graphics {
 	struct Surface;
@@ -97,7 +96,8 @@ public:
 	                        const Common::Array<DuoMenu::SaveInfo> &saves, const Common::String &message);
 	static void duoMenuHide();
 	// ScummVM Duo: the lower screen's own interface (duo-interface.cpp)
-	static void duoInterface(const OSystem::LowerInterface &lowerInterface);
+	static void duoInterface(int mode, const Common::String &game, const Common::U32String &sentence, const Common::Array<int> &verbIds,
+	                         const Common::Array<Common::U32String> &verbNames, const Common::Array<bool> &verbActive, int items);
 	static void duoInterfaceItems(const Common::Array<uint32> &pixels, int width, int height, int cells);
 	static void duoInterfaceTap(JNIEnv *env, jobject self, jint what, jint id);
 	static void showOnScreenControls(int enableMask);
