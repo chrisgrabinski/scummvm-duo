@@ -31,14 +31,20 @@ inventory box, 8 inventory items and 9 the empty slot, both in the image set wit
 - `backends/graphics/windowed.h`: split state, the area computation and the two coordinate
   conversions (`convertWindowToVirtual`, `convertVirtualToWindow`), which map taps in the bottom
   area to the game position of what was tapped.
-- `backends/graphics/split-screen-layout.h`: the layout of the bottom area. It has three modes:
+Our backend code is in `backends/graphics/dualscreen/`; upstream files only call into it.
+
+- `backends/graphics/dualscreen/split-screen-layout.h`: the layout of the bottom area. It has three modes:
   - plain: the bottom rows of the frame, scaled to the width and centered (on a bottom display;
     stretched up to 150 % in a single window);
   - rows: sentence line, then verbs and inventory as rows of separately scaled texts, at most 4
     verb columns (the verbs of extra columns go on a last row);
   - boxes: whole boxes of the frame, stacked. The verb box is redrawn in column slices so that its
     columns are equal and its texts keep their proportions.
-- `backends/graphics/opengl/opengl-graphics.cpp`: draws the cells from the game texture.
+- `backends/graphics/dualscreen/opengl-dualscreen.cpp`: draws the cells from the game texture, the
+  stacked screens (snapshot and lower screen image) and the bottom display (`renderLowerDisplay`).
+  `opengl-graphics.cpp` only calls `drawDualScreenLayer()` and `updateDualScreenTextures()`.
+- `backends/graphics/dualscreen/android-input.cpp`: where taps on the bottom area go (lower screen
+  image touches, item grid arrows).
 - `backends/graphics/android/android-graphics.*`: enables the feature and forwards the elements.
 
 ### SCUMM engine
@@ -155,7 +161,7 @@ when the items, the icons of the game's slots, the room or the palette change. A
 does it; for the others, the rows are tried from the one the item should be on) and runs the input
 script as if its slot was clicked (left or right).
 
-After a change to `split-screen-layout.h`, touch the `.cpp` files that include it (the build does
+After a change to `dualscreen/split-screen-layout.h`, touch the `.cpp` files that include it (the build does
 not notice a changed header).
 
 ## Adding a game

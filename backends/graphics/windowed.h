@@ -23,7 +23,7 @@
 #define BACKENDS_GRAPHICS_WINDOWED_H
 
 #include "backends/graphics/graphics.h"
-#include "backends/graphics/split-screen-layout.h"
+#include "backends/graphics/dualscreen/split-screen-layout.h"
 #include "common/frac.h"
 #include "common/rect.h"
 #include "common/config-manager.h"

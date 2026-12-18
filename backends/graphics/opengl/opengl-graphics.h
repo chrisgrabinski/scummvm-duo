@@ -145,6 +145,14 @@ protected:
 
 	/** Draws the game screen (both areas when split) with the current target size. */
 	void drawGameScreenLayer();
+	/**
+	 * ScummVM Duo: draws the split or stacked layout, if one is in use (false
+	 * otherwise). This and the other dual-screen members are defined in
+	 * backends/graphics/dualscreen/opengl-dualscreen.cpp.
+	 */
+	bool drawDualScreenLayer();
+	/** ScummVM Duo: uploads the snapshot and lower screen textures in use. */
+	void updateDualScreenTextures();
 
 public:
 	/**
