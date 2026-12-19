@@ -1206,6 +1206,13 @@ void ScummEngine::sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<
 		}
 	}
 
+	// After the rows' ids: the width of a space in the verbs' font, as a negative number (the
+	// app flows the words with it)
+	if (!verbSlots.empty()) {
+		_charset->setCurID(_verbs[verbSlots[0]].charset_nr);
+		ids.push_back(-MAX(1, _charset->getCharWidth(' ')));
+	}
+
 	memcpy(_charsetColorMap, savedMap, sizeof(savedMap));
 	_charset->setCurID(savedCharset);
 	g_system->setLowerInterfaceTexts(&image, height, ids);

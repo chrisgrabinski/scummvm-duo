@@ -285,7 +285,12 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	/** The verbs' line height in font pixels (the rows they draw in): one scale for all texts. */
 	private var fontHeight = 0
 
-	fun setTexts(rows: List<Bitmap>, verbIds: IntArray) {
+	/** A space in the verbs' font, in its pixels (the engine sends it after the rows' ids). */
+	private var fontSpace = 0
+
+	fun setTexts(rows: List<Bitmap>, ids: IntArray) {
+		fontSpace = ids.lastOrNull()?.takeIf { it < 0 }?.let { -it } ?: 0
+		val verbIds = if (fontSpace > 0) ids.copyOf(ids.size - 1) else ids
 		// One row per line (a verb's id once per line), as high as the tallest font: each line
 		// keeps the rows with pixels, the verbs' all the same band (so that they share one
 		// size), the sentence that band and its own
@@ -369,11 +374,15 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		val k = fontScale(size).toFloat()
 		val lines = wrapWords(t, (r.width() - 2 * padding) / k)
 		val lineH = t.words.maxOf { it.height }
-		drawWords(canvas, t, lines, r.left + padding, r.centerY() - lines.size * lineH * k / 2, k, color, shadow)
+		val textH = (lines.size * lineH + (lines.size - 1) * lineGap()) * k
+		drawWords(canvas, t, lines, r.left + padding, r.centerY() - textH / 2, k, color, shadow, lineGap())
 	}
 
 	/** The gap between words, in font pixels. */
-	private fun spaceWidth() = max(2, Math.round(fontHeight * 0.35f))
+	private fun spaceWidth() = if (fontSpace > 0) fontSpace else max(2, Math.round(fontHeight * 0.35f))
+
+	/** Extra room between flowing lines, in font pixels. */
+	private fun lineGap() = max(1, Math.round(fontHeight * 0.25f))
 
 	/** [t]'s words in lines no wider than [width] font pixels. */
 	private fun wrapWords(t: FontText, width: Float): List<List<Bitmap>> {
@@ -392,12 +401,12 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		return lines
 	}
 
-	private fun drawWords(canvas: Canvas, t: FontText, lines: List<List<Bitmap>>, left: Float, top: Float, k: Float, color: Int, shadow: Int) {
+	private fun drawWords(canvas: Canvas, t: FontText, lines: List<List<Bitmap>>, left: Float, top: Float, k: Float, color: Int, shadow: Int, gap: Int = 0) {
 		val lineH = t.words.maxOf { it.height }
 		val shadowColor = if (Color.alpha(shadow) > 0) shadow else Color.BLACK
 		for ((n, line) in lines.withIndex()) {
 			var x = left
-			val y = top + n * lineH * k
+			val y = top + n * (lineH + gap) * k
 			for (b in line) {
 				val dst = RectF(x, y, x + b.width * k, y + b.height * k)
 				val src = Rect(0, 0, b.width, b.height)
@@ -550,7 +559,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		val k = fontScale(u(s.fontSize) * 0.8f * s.gameFontScale)
 		talkHeights = talkLines.map { v ->
 			val font = if (gameFont) verbTexts[st.verbIds[v]] else null
-			val textH = if (font != null) wrapWords(font, flowW / k).size * font.words.maxOf { it.height } * k.toFloat()
+			val textH = if (font != null) wrapWords(font, flowW / k).size.let { n -> (n * font.words.maxOf { it.height } + (n - 1) * lineGap()) * k.toFloat() }
 				else { flowPaint.set(text); flowLayout(st.verbNames[v].replace('\n', ' '), flowW.toInt()).height.toFloat() }
 			max(talkTileH, textH + 2 * pad)
 		}
