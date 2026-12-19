@@ -48,6 +48,8 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 	private app.scummvmduo.frontend.LowerInterfaceState _interfaceState;
 	private java.util.List<android.graphics.Bitmap> _interfaceItems = java.util.Collections.emptyList();
 	private java.util.List<android.graphics.Bitmap> _interfaceSideItems = java.util.Collections.emptyList();
+	private java.util.List<android.graphics.Bitmap> _interfaceTexts = java.util.Collections.emptyList();
+	private int[] _interfaceTextIds = new int[0];
 
 	LowerDisplay(Activity activity, ScummVM scummvm, MainSurfaceSize mainSize) {
 		_activity = activity;
@@ -95,6 +97,7 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			_showing = true;
 			_presentation.lowerInterface().setItems(_interfaceItems);
 			_presentation.lowerInterface().setSideItems(_interfaceSideItems);
+			_presentation.lowerInterface().setTexts(_interfaceTexts, _interfaceTextIds);
 			_presentation.lowerInterface().setState(_interfaceState);
 			if (_menuState != null)
 				_presentation.menu().show(_menuState);
@@ -139,6 +142,13 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 		_interfaceItems = items;
 		if (_presentation != null)
 			_presentation.lowerInterface().setItems(items);
+	}
+
+	void setInterfaceTexts(java.util.List<android.graphics.Bitmap> rows, int[] verbIds) {
+		_interfaceTexts = rows;
+		_interfaceTextIds = verbIds;
+		if (_presentation != null)
+			_presentation.lowerInterface().setTexts(rows, verbIds);
 	}
 
 	void setInterfaceSideItems(java.util.List<android.graphics.Bitmap> items) {

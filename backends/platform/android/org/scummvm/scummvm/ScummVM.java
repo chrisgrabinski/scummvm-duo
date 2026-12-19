@@ -132,6 +132,7 @@ public abstract class ScummVM implements SurfaceHolder.Callback,
 	                                     boolean[] verbActive, int[] itemObjects, int character);
 	/** @noinspection unused */ @Keep
 	abstract protected void duoInterfaceItems(int[] pixels, int width, int height, int cells, boolean side);
+	abstract protected void duoInterfaceTexts(int[] pixels, int width, int height, int rowHeight, int[] verbIds);
 	/** @noinspection unused */ @Keep
 	abstract protected void showOnScreenControls(int enableMask);
 	/** @noinspection unused */ @Keep

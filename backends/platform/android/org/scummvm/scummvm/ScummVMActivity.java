@@ -1047,6 +1047,21 @@ public class ScummVMActivity extends Activity {
 		}
 
 		@Override
+		protected void duoInterfaceTexts(int[] pixels, int width, int height, int rowHeight, final int[] verbIds) {
+			final LowerDisplay lower = _lowerDisplay;
+			if (lower == null || width <= 0 || rowHeight <= 0 || height < rowHeight)
+				return;
+			final java.util.ArrayList<android.graphics.Bitmap> rows = new java.util.ArrayList<>();
+			for (int i = 0; i < height / rowHeight; ++i)
+				rows.add(android.graphics.Bitmap.createBitmap(pixels, i * width * rowHeight, width, width, rowHeight, android.graphics.Bitmap.Config.ARGB_8888));
+			runOnUiThread(new Runnable() {
+				public void run() {
+					lower.setInterfaceTexts(rows, verbIds);
+				}
+			});
+		}
+
+		@Override
 		protected void duoInterfaceItems(int[] pixels, int width, int height, int cells, final boolean side) {
 			final LowerDisplay lower = _lowerDisplay;
 			if (lower == null || width <= 0 || height <= 0)

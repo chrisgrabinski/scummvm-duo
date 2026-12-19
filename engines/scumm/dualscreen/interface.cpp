@@ -958,7 +958,9 @@ void ScummEngine::updateLowerInterface(bool items) {
 	struct Placed {
 		Common::Rect rect;
 		OSystem::LowerInterfaceVerb verb;
+		int slot;
 	};
+	int sentenceSlot = 0;
 	Common::Array<Placed> verbs;
 	for (int i = 1; i < _numVerbs; i++) {
 		const VerbSlot &v = _verbs[i];
@@ -969,6 +971,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 		const Common::U32String text = lowerInterfaceText(i);
 		if (v.curRect.top < vs.topline + 8) {
 			next.sentence = text; // The sentence line, above the boxes
+			sentenceSlot = i;
 			continue;
 		}
 		// The verbs are at the left; the inventory at their right is drawn from the items
@@ -978,9 +981,11 @@ void ScummEngine::updateLowerInterface(bool items) {
 		placed.rect = v.curRect;
 		placed.verb.id = v.verbid;
 		placed.verb.name = text;
+		placed.slot = i;
 		verbs.push_back(placed);
 	}
 
+	Common::Array<int> verbSlots; // In the order sent
 	if (verbs.empty() && !next.sentence.empty() && _userPut > 0) {
 		// The game hides the verbs and the items but keeps its sentence line (Monkey Island 2's
 		// coffin boat: "Row to"): only that line. Not in cutscenes (no player control): black
@@ -1018,6 +1023,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 		for (uint i = 0; i < verbs.size(); i++) {
 			verbs[i].verb.active = (int)i == active;
 			next.verbs.push_back(verbs[i].verb);
+			verbSlots.push_back(verbs[i].slot);
 		}
 	} else {
 		next.mode = OSystem::LowerInterface::kModeNone; // A conversation
@@ -1029,6 +1035,8 @@ void ScummEngine::updateLowerInterface(bool items) {
 	_lowerInterface = next;
 	_lowerInterfaceSent = true;
 	g_system->setLowerInterface(next);
+	if (next.mode == OSystem::LowerInterface::kModePlay)
+		sendLowerInterfaceTexts(sentenceSlot, verbSlots);
 }
 
 void ScummEngine::clearLowerInterface() {
@@ -1040,25 +1048,88 @@ void ScummEngine::clearLowerInterface() {
 }
 
 // A verb's text as the game draws it, without the '@' it pads names with
-Common::U32String ScummEngine::lowerInterfaceText(int slot) {
+// A verb's text as the game's font codes, without the '@' fillers
+Common::String ScummEngine::lowerInterfaceBytes(int slot) {
 	const byte *msg = getResourceAddress(rtVerb, slot);
 	if (!msg)
-		return Common::U32String();
+		return Common::String();
 	byte buf[270];
 	convertMessageToString(msg, buf, sizeof(buf));
 	buf[sizeof(buf) - 1] = 0;
 	Common::String text;
 	for (const byte *b = buf; *b; b++) {
-		// Day of the Tentacle's verb font draws "oo" and "ll" as one glyph each, to fit the plates
-		if (_game.id == GID_TENTACLE && *b == 0xB0)
-			text += "oo";
-		else if (_game.id == GID_TENTACLE && *b == 0xB8)
-			text += "ll";
-		else if (*b != '@')
+		if (*b != '@')
 			text += (char)*b;
 	}
 	text.trim();
+	return text;
+}
+
+Common::U32String ScummEngine::lowerInterfaceText(int slot) {
+	const Common::String bytes = lowerInterfaceBytes(slot);
+	Common::String text;
+	for (uint i = 0; i < bytes.size(); i++) {
+		// Day of the Tentacle's verb font draws "oo" and "ll" as one glyph each, to fit the plates
+		if (_game.id == GID_TENTACLE && (byte)bytes[i] == 0xB0)
+			text += "oo";
+		else if (_game.id == GID_TENTACLE && (byte)bytes[i] == 0xB8)
+			text += "ll";
+		else
+			text += bytes[i];
+	}
 	return Common::U32String(text, getDialogCodePage());
+}
+
+// The sentence and the verbs drawn with the game's own font, for styles that use it
+void ScummEngine::sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<int> &verbSlots) {
+	if (!_charset)
+		return;
+	Common::Array<int> slots;
+	slots.push_back(sentenceSlot);
+	slots.push_back(verbSlots);
+	Common::Array<int> ids;
+	for (uint i = 0; i < verbSlots.size(); i++)
+		ids.push_back(_verbs[verbSlots[i]].verbid);
+
+	const int savedCharset = _charset->getCurID();
+	byte savedMap[sizeof(_charsetColorMap)];
+	memcpy(savedMap, _charsetColorMap, sizeof(savedMap));
+	for (uint i = 0; i < sizeof(_charsetColorMap); i++)
+		_charsetColorMap[i] = i; // The font's own colour numbers: 1 the text, the rest its shadow
+
+	Common::Array<Common::String> texts(slots.size());
+	int width = 1, height = 1;
+	for (uint i = 0; i < slots.size(); i++) {
+		if (slots[i] <= 0)
+			continue;
+		_charset->setCurID(_verbs[slots[i]].charset_nr);
+		texts[i] = lowerInterfaceBytes(slots[i]);
+		int w = 0;
+		for (uint k = 0; k < texts[i].size(); k++)
+			w += _charset->getCharWidth((byte)texts[i][k]);
+		width = MAX(width, w);
+		height = MAX(height, _charset->getFontHeight());
+	}
+
+	Graphics::Surface image;
+	image.create(width + 8, height * slots.size(), Graphics::PixelFormat::createFormatCLUT8());
+	image.fillRect(Common::Rect(image.w, image.h), 0);
+	for (uint i = 0; i < slots.size(); i++) {
+		if (slots[i] <= 0)
+			continue;
+		_charset->setCurID(_verbs[slots[i]].charset_nr);
+		int x = 0;
+		for (uint k = 0; k < texts[i].size(); k++) {
+			const int chr = (byte)texts[i][k];
+			_charset->drawChar(chr, image, x, i * height);
+			x += _charset->getCharWidth(chr);
+		}
+	}
+
+	memcpy(_charsetColorMap, savedMap, sizeof(savedMap));
+	_charset->setCurID(savedCharset);
+	g_system->setLowerInterfaceTexts(&image, height, ids);
+	image.free();
 }
 
 void ScummEngine::handleLowerInterfaceTap(int what, int id) {

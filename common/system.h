@@ -785,6 +785,13 @@ public:
 	virtual void setLowerInterfaceSideItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) {}
 
 	/**
+	 * The sentence and the verbs in the game's own font, after setLowerInterface(): a CLUT8
+	 * image, one row of rowHeight pixels per text (row 0 the sentence, row i + 1 verb
+	 * verbIds[i]), starting at the left; pixel 0 is empty, 1 the text, others the font's shadow.
+	 */
+	virtual void setLowerInterfaceTexts(const Graphics::Surface *image, int rowHeight, const Common::Array<int> &verbIds) {}
+
+	/**
 	 * Determine whether the backend supports the specified feature.
 	 */
 	virtual bool hasFeature(Feature f) { return false; }

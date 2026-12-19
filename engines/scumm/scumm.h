@@ -1477,6 +1477,8 @@ protected:
 	// The lower screen drawn by the app in a style of its own (dualscreen/games.cpp: customInterface)
 	void updateLowerInterface(bool items);
 	Common::U32String lowerInterfaceText(int slot);
+	Common::String lowerInterfaceBytes(int slot);
+	void sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<int> &verbSlots);
 	void handleLowerInterfaceTap(int what, int id);
 	void clearLowerInterface();
 	OSystem::LowerInterface _lowerInterface;

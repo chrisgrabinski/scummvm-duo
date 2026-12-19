@@ -25,7 +25,8 @@
     "weight": 40,
     "hide": [
       10
-    ]
+    ],
+    "font": "game"
   },
   "inventory": {
     "weight": 60,

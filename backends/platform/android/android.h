@@ -220,6 +220,7 @@ public:
 	void setLowerInterface(const LowerInterface &lowerInterface) override;
 	void setLowerInterfaceItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) override;
 	void setLowerInterfaceSideItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) override;
+	void setLowerInterfaceTexts(const Graphics::Surface *image, int rowHeight, const Common::Array<int> &verbIds) override;
 
 	void pushEvent(int type, int arg1, int arg2, int arg3, int arg4, int arg5, int arg6);
 	void pushEvent(const Common::Event &event);

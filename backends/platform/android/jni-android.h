@@ -99,6 +99,7 @@ public:
 	static void duoInterface(int mode, const Common::String &game, const Common::U32String &sentence, const Common::Array<int> &verbIds,
 	                         const Common::Array<Common::U32String> &verbNames, const Common::Array<bool> &verbActive, const Common::Array<int> &itemObjects, int character);
 	static void duoInterfaceItems(const Common::Array<uint32> &pixels, int width, int height, int cells, bool side);
+	static void duoInterfaceTexts(const Common::Array<uint32> &pixels, int width, int height, int rowHeight, const Common::Array<int> &verbIds);
 	static void duoInterfaceTap(JNIEnv *env, jobject self, jint what, jint id);
 	static void showOnScreenControls(int enableMask);
 	static void setTouchMode(int touchMode);
@@ -168,6 +169,7 @@ private:
 	static jmethodID _MID_duoMenuHide;
 	static jmethodID _MID_duoInterface;
 	static jmethodID _MID_duoInterfaceItems;
+	static jmethodID _MID_duoInterfaceTexts;
 	static jmethodID _MID_showOnScreenControls;
 	static jmethodID _MID_setTouchMode;
 	static jmethodID _MID_getTouchMode;

@@ -103,6 +103,7 @@ jmethodID JNI::_MID_showVirtualKeyboard = 0;
 jmethodID JNI::_MID_duoMenuShow = 0;
 jmethodID JNI::_MID_duoInterface = 0;
 jmethodID JNI::_MID_duoInterfaceItems = 0;
+jmethodID JNI::_MID_duoInterfaceTexts = 0;
 jmethodID JNI::_MID_duoMenuHide = 0;
 jmethodID JNI::_MID_showOnScreenControls = 0;
 jmethodID JNI::_MID_setTouchMode = 0;
@@ -899,6 +900,7 @@ void JNI::create(JNIEnv *env, jobject self, jobject asset_manager,
 	FIND_METHOD(, duoMenuHide, "()V");
 	FIND_METHOD(, duoInterface, "(ILjava/lang/String;Ljava/lang/String;[I[Ljava/lang/String;[Z[II)V");
 	FIND_METHOD(, duoInterfaceItems, "([IIIIZ)V");
+	FIND_METHOD(, duoInterfaceTexts, "([IIII[I)V");
 	FIND_METHOD(, showOnScreenControls, "(I)V");
 	FIND_METHOD(, setTouchMode, "(I)V");
 	FIND_METHOD(, getTouchMode, "()I");

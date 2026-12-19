@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.ColorMatrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -83,6 +85,10 @@ class LowerInterfaceStyle(json: JSONObject) {
 	val tileShadowPressed = color(json, "tile-shadow-color-hover") ?: tileShadow
 	val tileShadowActive = color(json, "tile-shadow-color-active") ?: tileShadow
 	val verbColumns = json.getJSONObject("verbs").getInt("columns")
+	/** "game": the verbs in the game's own font (pixels scaled in whole multiples), else Roboto. */
+	val verbGameFont = json.getJSONObject("verbs").optString("font") == "game"
+	/** "game": the sentence line in the game's own font. */
+	val actionGameFont = json.optString("action-font") == "game"
 	val verbWeight = json.getJSONObject("verbs").getDouble("weight").toFloat()
 	/** Verb numbers the design leaves out (Walk to, which the game keeps but never draws). */
 	val hiddenVerbs: Set<Int> = json.getJSONObject("verbs").optJSONArray("hide")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet()
@@ -263,6 +269,64 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		invalidate()
 	}
 
+	/** The sentence and verbs in the game's font: white text, black for the font's own shadow. */
+	private class FontText(val bitmap: Bitmap, val ownShadow: Boolean)
+	private var sentenceText: FontText? = null
+	private var verbTexts: Map<Int, FontText> = emptyMap()
+
+	fun setTexts(rows: List<Bitmap>, verbIds: IntArray) {
+		fun trim(b: Bitmap): FontText? {
+			val px = IntArray(b.width * b.height)
+			b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+			var right = 0
+			var shadow = false
+			for (i in px.indices) {
+				if (px[i] != 0) {
+					right = max(right, i % b.width + 1)
+					if (px[i] and 0xFFFFFF == 0)
+						shadow = true
+				}
+			}
+			return if (right == 0) null else FontText(Bitmap.createBitmap(b, 0, 0, right, b.height), shadow)
+		}
+		sentenceText = rows.getOrNull(0)?.let { trim(it) }
+		verbTexts = verbIds.indices.mapNotNull { i -> rows.getOrNull(i + 1)?.let { b -> trim(b)?.let { verbIds[i] to it } } }.toMap()
+		invalidate()
+	}
+
+	private val fontPaint = Paint().apply { isFilterBitmap = false }
+
+	/** Colours white to [color] and black to [shadow]. */
+	private fun tint(color: Int, shadow: Int) = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+		(Color.red(color) - Color.red(shadow)) / 255f, 0f, 0f, 0f, Color.red(shadow).toFloat(),
+		0f, (Color.green(color) - Color.green(shadow)) / 255f, 0f, 0f, Color.green(shadow).toFloat(),
+		0f, 0f, (Color.blue(color) - Color.blue(shadow)) / 255f, 0f, Color.blue(shadow).toFloat(),
+		0f, 0f, 0f, 1f, 0f)))
+
+	/**
+	 * A text in the game's font, centred in [r]: as near [size] high as whole multiples of its
+	 * pixels allow, and no wider than the room. The font's own shadow, else a hard [shadow]
+	 * 2 px down and right, as with Roboto.
+	 */
+	private fun drawFontText(canvas: Canvas, t: FontText, r: RectF, padding: Float, size: Float, color: Int, shadow: Int) {
+		val b = t.bitmap
+		val roomW = r.width() - 2 * padding
+		val roomH = r.height() - 2 * padding
+		var k = max(1f, Math.round(size / b.height).toFloat())
+		k = min(k, max(1f, floor(min(roomW / b.width, roomH / b.height))))
+		val w = b.width * k
+		val h = b.height * k
+		val dst = RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2)
+		val src = Rect(0, 0, b.width, b.height)
+		val shadowColor = if (Color.alpha(shadow) > 0) shadow else Color.BLACK
+		if (!t.ownShadow && Color.alpha(shadow) > 0) {
+			fontPaint.colorFilter = tint(shadow, shadow)
+			canvas.drawBitmap(b, src, RectF(dst.left + u(2f), dst.top + u(2f), dst.right + u(2f), dst.bottom + u(2f)), fontPaint)
+		}
+		fontPaint.colorFilter = tint(color, shadowColor)
+		canvas.drawBitmap(b, src, dst, fontPaint)
+	}
+
 	/** The pictures of the image verbs shown with the items (object -n), in their own size. */
 	private var sidePictures: List<Bitmap> = emptyList()
 
@@ -391,7 +455,11 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		// The sentence line
 		text.textSize = u(s.actionFontSize)
 		text.color = s.actionColor
-		drawFitted(canvas, st.sentence, actionRect, u(s.sectionBorderWidth), s.tileShadow)
+		val sentenceFont = sentenceText
+		if (s.actionGameFont && sentenceFont != null && st.sentence.isNotEmpty())
+			drawFontText(canvas, sentenceFont, actionRect, u(s.sectionBorderWidth), u(s.actionFontSize) * 0.8f, s.actionColor, s.tileShadow)
+		else
+			drawFitted(canvas, st.sentence, actionRect, u(s.sectionBorderWidth), s.tileShadow)
 
 		// No verbs: only the sentence line (Monkey Island 2's coffin boat: "Row to")
 		if (st.verbIds.isEmpty())
@@ -410,7 +478,11 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			tile(canvas, verbRects[i], s)
 			text.textSize = u(s.fontSize)
 			text.color = color
-			drawFitted(canvas, st.verbNames[i], verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth), shadow)
+			val font = if (s.verbGameFont) verbTexts[st.verbIds[i]] else null
+			if (font != null)
+				drawFontText(canvas, font, verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth), u(s.fontSize) * 0.8f, color, shadow)
+			else
+				drawFitted(canvas, st.verbNames[i], verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth), shadow)
 		}
 
 		// Items, clipped to their box

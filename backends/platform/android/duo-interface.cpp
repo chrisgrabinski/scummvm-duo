@@ -75,6 +75,19 @@ void OSystem_Android::setLowerInterfaceSideItems(const Graphics::Surface *image,
 	sendLowerInterfaceItems(image, pitch, cell, true);
 }
 
+void OSystem_Android::setLowerInterfaceTexts(const Graphics::Surface *image, int rowHeight, const Common::Array<int> &verbIds) {
+	if (!image || image->format.bytesPerPixel != 1 || rowHeight <= 0 || image->w <= 0 || image->h < rowHeight)
+		return;
+	// Empty: transparent, the text: white, the font's shadow: black (the app colours them)
+	Common::Array<uint32> pixels(image->w * image->h);
+	for (int y = 0; y < image->h; y++) {
+		const byte *src = (const byte *)image->getBasePtr(0, y);
+		for (int x = 0; x < image->w; x++)
+			pixels[y * image->w + x] = src[x] == 0 ? 0 : src[x] == 1 ? 0xFFFFFFFF : 0xFF000000;
+	}
+	JNI::duoInterfaceTexts(pixels, image->w, image->h, rowHeight, verbIds);
+}
+
 void JNI::duoInterface(int mode, const Common::String &gameId, const Common::U32String &sentenceText, const Common::Array<int> &verbIds,
                        const Common::Array<Common::U32String> &verbNames, const Common::Array<bool> &verbActive, const Common::Array<int> &itemObjects, int character) {
 	JNIEnv *env = JNI::getEnv();
@@ -112,6 +125,23 @@ void JNI::duoInterface(int mode, const Common::String &gameId, const Common::U32
 	env->DeleteLocalRef(names);
 	env->DeleteLocalRef(ids);
 	env->DeleteLocalRef(stringClass);
+}
+
+void JNI::duoInterfaceTexts(const Common::Array<uint32> &pixels, int width, int height, int rowHeight, const Common::Array<int> &verbIds) {
+	JNIEnv *env = JNI::getEnv();
+	jintArray array = env->NewIntArray(pixels.size());
+	env->SetIntArrayRegion(array, 0, pixels.size(), (const jint *)pixels.data());
+	jintArray ids = env->NewIntArray(verbIds.size());
+	if (!verbIds.empty())
+		env->SetIntArrayRegion(ids, 0, verbIds.size(), (const jint *)verbIds.data());
+	env->CallVoidMethod(_jobj, _MID_duoInterfaceTexts, array, width, height, rowHeight, ids);
+	if (env->ExceptionCheck()) {
+		LOGE("Error trying to send the lower screen's texts");
+		env->ExceptionDescribe();
+		env->ExceptionClear();
+	}
+	env->DeleteLocalRef(ids);
+	env->DeleteLocalRef(array);
 }
 
 void JNI::duoInterfaceItems(const Common::Array<uint32> &pixels, int width, int height, int cells, bool side) {
