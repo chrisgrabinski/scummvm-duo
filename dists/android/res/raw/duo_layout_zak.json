@@ -1,0 +1,28 @@
+{
+  "comment": "Zak McKracken and the Alien Mindbenders, versions 1 and 2 (Amiga, DOS): as the Indiana Jones 3 layout, in the game's colours (measured on the Duo, Amiga, 2026-12-19: verbs #00bb00, items and sentence #ff00ff; the highlight is a guess). The engine builds the inventory: it sends every item, as text items 1001 and up, and the app scrolls them (no game arrows).",
+  "base": "atlantis",
+  "surface": "#000000",
+  "section-border-color": "#000000",
+  "action-color": "#ff00ff",
+  "action-font-pixel": 4,
+  "talk-font-step": -1,
+  "tile-border-width": 0,
+  "tile-bg": "#001a00",
+  "tile-border-light": "transparent",
+  "tile-border-shadow": "transparent",
+  "tile-color": "#00bb00",
+  "tile-color-active": "#ffff00",
+  "item-color": "#ff00ff",
+  "verbs": {
+    "columns": 4,
+    "hide": [],
+    "font-scale": 1.25
+  },
+  "inventory": {
+    "columns": 2,
+    "text-items": [
+      1001,
+      1200
+    ]
+  }
+}

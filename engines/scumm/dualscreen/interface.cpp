@@ -1015,7 +1015,12 @@ void ScummEngine::updateLowerInterface(bool items) {
 		Common::Rect rect;
 		OSystem::LowerInterfaceVerb verb;
 		int slot;
+		LowerText text; // Without a slot (versions 1 and 2: the inventory)
 	};
+	// Versions 1 and 2 (Zak McKracken, Maniac Mansion) build the sentence and the inventory in
+	// the engine: the sentence from its buffer, every item as text item firstItem + its index
+	const bool engineItems = textUi && _game.version <= 2;
+	LowerText sentenceText;
 	int sentenceSlot = 0;
 	Common::Array<Placed> verbs, textItems;
 	bool textAnswers = false;
@@ -1062,7 +1067,34 @@ void ScummEngine::updateLowerInterface(bool items) {
 		verbs.push_back(placed);
 	}
 
-	Common::Array<int> verbSlots; // In the order sent
+	if (engineItems) {
+		if (!(_userState & USERSTATE_IFACE_VERBS))
+			verbs.clear();
+		const int charset = verbs.empty() ? 0 : _verbs[verbs[0].slot].charset_nr;
+		if (_userState & USERSTATE_IFACE_SENTENCE) {
+			sentenceText.bytes = lowerInterfaceName((const byte *)lowerInterfaceSentence().c_str());
+			sentenceText.charset = charset;
+			next.sentence = Common::U32String(sentenceText.bytes, getDialogCodePage());
+		}
+		const int count = (_userState & USERSTATE_IFACE_INVENTORY) ? getInventoryCount(VAR(VAR_EGO)) : 0;
+		for (int k = 1; k <= count && k <= textUi->lastItem - textUi->firstItem + 1; k++) {
+			const int obj = findInventory(VAR(VAR_EGO), k);
+			const byte *name = obj ? getObjOrActorName(obj) : nullptr;
+			Placed placed;
+			placed.text.bytes = name ? lowerInterfaceName(name) : Common::String();
+			if (placed.text.bytes.empty())
+				continue;
+			placed.text.charset = charset;
+			placed.text.id = textUi->firstItem + k - 1;
+			placed.rect = Common::Rect(0, k, 1, k + 1); // In the inventory's order
+			placed.verb.id = placed.text.id;
+			placed.verb.name = Common::U32String(placed.text.bytes, getDialogCodePage());
+			placed.slot = 0;
+			textItems.push_back(placed);
+		}
+	}
+
+	Common::Array<LowerText> verbTexts; // In the order sent
 	if (verbs.empty() && !next.sentence.empty() && _userPut > 0) {
 		// The game hides the verbs and the items but keeps its sentence line (Monkey Island 2's
 		// coffin boat: "Row to"): only that line. Not in cutscenes (no player control): black
@@ -1087,13 +1119,14 @@ void ScummEngine::updateLowerInterface(bool items) {
 		for (uint i = 0; i < verbs.size(); i++) {
 			verbs[i].verb.active = (int)i == active;
 			next.verbs.push_back(verbs[i].verb);
-			verbSlots.push_back(verbs[i].slot);
+			verbTexts.push_back(lowerTextOfSlot(verbs[i].slot));
 		}
 		for (uint i = 0; i < textItems.size(); i++) {
 			next.verbs.push_back(textItems[i].verb);
-			verbSlots.push_back(textItems[i].slot);
+			verbTexts.push_back(textItems[i].slot ? lowerTextOfSlot(textItems[i].slot) : textItems[i].text);
 		}
-		addTextArrows(next, textUi->upArrow, textUi->downArrow, true);
+		if (textUi->upArrow)
+			addTextArrows(next, textUi->upArrow, textUi->downArrow, true);
 	} else if (items && !textUi) {
 		next.mode = OSystem::LowerInterface::kModePlay;
 		// The side verbs after the items, as negative numbers (verb 103: -103)
@@ -1111,7 +1144,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 		for (uint i = 0; i < verbs.size(); i++) {
 			verbs[i].verb.active = (int)i == active;
 			next.verbs.push_back(verbs[i].verb);
-			verbSlots.push_back(verbs[i].slot);
+			verbTexts.push_back(lowerTextOfSlot(verbs[i].slot));
 		}
 	} else {
 		// A conversation: the answer lines top to bottom, then the game's scroll arrows (image
@@ -1144,7 +1177,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 		});
 		for (uint i = 0; i < verbs.size(); i++) {
 			next.verbs.push_back(verbs[i].verb);
-			verbSlots.push_back(verbs[i].slot);
+			verbTexts.push_back(lowerTextOfSlot(verbs[i].slot));
 		}
 		for (uint i = 0; i < arrows.size() && i < 2; i++)
 			next.verbs.push_back(arrows[i].verb);
@@ -1158,7 +1191,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 	_lowerInterfaceSent = true;
 	g_system->setLowerInterface(next);
 	if (next.mode == OSystem::LowerInterface::kModePlay || next.mode == OSystem::LowerInterface::kModeTalk)
-		sendLowerInterfaceTexts(sentenceSlot, verbSlots);
+		sendLowerInterfaceTexts(sentenceText.charset >= 0 ? sentenceText : lowerTextOfSlot(sentenceSlot), verbTexts);
 }
 
 // The scroll arrows of kSplitStyleText, which are text verbs: up, then down, with empty names;
@@ -1193,6 +1226,17 @@ void ScummEngine::clearLowerInterface(bool blank) {
 		_lowerInterface.game = _game.gameid;
 	}
 	g_system->setLowerInterface(_lowerInterface);
+}
+
+// An object's name (or a sentence) in versions 1 and 2, without the '@' fillers
+Common::String ScummEngine::lowerInterfaceName(const byte *name) {
+	Common::String text;
+	for (const byte *b = name; *b && text.size() < 200; b++) {
+		if (*b >= ' ' && *b != '@')
+			text += (char)*b;
+	}
+	text.trim();
+	return text;
 }
 
 // A verb's text as the game's font codes, without the '@' fillers
@@ -1243,24 +1287,36 @@ Common::U32String ScummEngine::lowerInterfaceText(int slot) {
 	return Common::U32String(text, getDialogCodePage());
 }
 
+// A verb slot's text for sendLowerInterfaceTexts (slot 0: none)
+ScummEngine::LowerText ScummEngine::lowerTextOfSlot(int slot) {
+	LowerText t;
+	if (slot > 0) {
+		t.bytes = lowerInterfaceBytes(slot);
+		t.charset = _verbs[slot].charset_nr;
+		t.id = _verbs[slot].verbid;
+	}
+	return t;
+}
+
 // The sentence and the verbs drawn with the game's own font, for styles that use it
-void ScummEngine::sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<int> &verbSlots) {
+void ScummEngine::sendLowerInterfaceTexts(const LowerText &sentence, const Common::Array<LowerText> &verbs) {
 	if (!_charset)
 		return;
 	// One row per word (the app flows them in its tiles): the sentence whole first, then each
-	// verb's words, its id once per word; the game's line breaks are gaps between words
-	Common::Array<int> slots;
+	// verb's words, its id once per word; the game's line breaks are gaps between words.
+	// charsets: the font of each row (-1: an empty row)
+	Common::Array<int> charsets;
 	Common::Array<Common::String> lines;
 	Common::Array<int> ids;
-	for (int i = -1; i < (int)verbSlots.size(); i++) {
-		const int slot = i < 0 ? sentenceSlot : verbSlots[i];
-		Common::String all = slot > 0 ? lowerInterfaceBytes(slot) : Common::String();
+	for (int i = -1; i < (int)verbs.size(); i++) {
+		const LowerText &t = i < 0 ? sentence : verbs[i];
+		Common::String all = t.bytes;
 		for (uint k = 0; k < all.size(); k++) {
 			if (all[k] == '\n')
 				all.setChar(' ', k);
 		}
 		if (i < 0) {
-			slots.push_back(slot);
+			charsets.push_back(t.charset);
 			lines.push_back(all);
 			continue;
 		}
@@ -1273,33 +1329,33 @@ void ScummEngine::sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<
 			while (end < all.size() && all[end] != ' ')
 				end++;
 			if (end > start) {
-				slots.push_back(slot);
+				charsets.push_back(t.charset);
 				lines.push_back(Common::String(all.c_str() + start, end - start));
-				ids.push_back(_verbs[slot].verbid);
+				ids.push_back(t.id);
 				any = true;
 			}
 			start = end;
 		}
 		if (!any) {
-			slots.push_back(slot);
+			charsets.push_back(-1);
 			lines.push_back(Common::String());
-			ids.push_back(_verbs[slot].verbid);
+			ids.push_back(t.id);
 		}
 	}
 
 	// The sentence alone (Monkey Island 2's coffin boat: "Row to"): the app sizes the font by
 	// the rows the verbs' letters use, so a stand-in for them in the font of a hidden verb (the
 	// sentence's can be smaller), with a capital and a descender (id 0, no verb)
-	if (verbSlots.empty() && sentenceSlot > 0) {
-		int standIn = sentenceSlot;
+	if (verbs.empty() && sentence.charset >= 0 && !sentence.bytes.empty()) {
+		int standIn = sentence.charset;
 		for (int i = 1; i < _numVerbs; i++) {
 			const VerbSlot &v = _verbs[i];
-			if (i != sentenceSlot && v.verbid && !v.saveid && v.type != kImageVerbType && getResourceAddress(rtVerb, i)) {
-				standIn = i;
+			if (v.verbid && v.verbid != 100 && !v.saveid && v.type != kImageVerbType && getResourceAddress(rtVerb, i)) {
+				standIn = v.charset_nr;
 				break;
 			}
 		}
-		slots.push_back(standIn);
+		charsets.push_back(standIn);
 		lines.push_back("Pg");
 		ids.push_back(0);
 	}
@@ -1310,29 +1366,28 @@ void ScummEngine::sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<
 	for (uint i = 0; i < sizeof(_charsetColorMap); i++)
 		_charsetColorMap[i] = i; // The font's own colour numbers: 1 the text, the rest its shadow
 
-	Common::Array<Common::String> &texts = lines;
 	int width = 1, height = 1;
-	for (uint i = 0; i < slots.size(); i++) {
-		if (slots[i] <= 0)
+	for (uint i = 0; i < lines.size(); i++) {
+		if (charsets[i] < 0)
 			continue;
-		_charset->setCurID(_verbs[slots[i]].charset_nr);
+		_charset->setCurID(charsets[i]);
 		int w = 0;
-		for (uint k = 0; k < texts[i].size(); k++)
-			w += _charset->getCharWidth((byte)texts[i][k]);
+		for (uint k = 0; k < lines[i].size(); k++)
+			w += _charset->getCharWidth((byte)lines[i][k]);
 		width = MAX(width, w);
 		height = MAX(height, _charset->getFontHeight());
 	}
 
 	Graphics::Surface image;
-	image.create(width + 8, height * slots.size(), Graphics::PixelFormat::createFormatCLUT8());
+	image.create(width + 8, height * lines.size(), Graphics::PixelFormat::createFormatCLUT8());
 	image.fillRect(Common::Rect(image.w, image.h), 0);
-	for (uint i = 0; i < slots.size(); i++) {
-		if (slots[i] <= 0)
+	for (uint i = 0; i < lines.size(); i++) {
+		if (charsets[i] < 0)
 			continue;
-		_charset->setCurID(_verbs[slots[i]].charset_nr);
+		_charset->setCurID(charsets[i]);
 		int x = 0;
-		for (uint k = 0; k < texts[i].size(); k++) {
-			const int chr = (byte)texts[i][k];
+		for (uint k = 0; k < lines[i].size(); k++) {
+			const int chr = (byte)lines[i][k];
 			_charset->drawChar(chr, image, x, i * height);
 			x += _charset->getCharWidth(chr);
 		}
@@ -1340,8 +1395,8 @@ void ScummEngine::sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<
 
 	// After the rows' ids: the width of a space in the verbs' font, as a negative number (the
 	// app flows the words with it)
-	if (!verbSlots.empty()) {
-		_charset->setCurID(_verbs[verbSlots[0]].charset_nr);
+	if (!verbs.empty() && verbs[0].charset >= 0) {
+		_charset->setCurID(verbs[0].charset);
 		ids.push_back(-MAX(1, _charset->getCharWidth(' ')));
 	}
 
@@ -1363,6 +1418,14 @@ void ScummEngine::handleLowerInterfaceTap(int what, int id) {
 	}
 	if (_userPut <= 0)
 		return;
+	// An item of versions 1 and 2: a click on it in the game's inventory
+	const TextInterface *textUi = dualScreenGame(_game).text;
+	if (textUi && _game.version <= 2 && id >= textUi->firstItem && id <= textUi->lastItem) {
+		const int obj = findInventory(VAR(VAR_EGO), id - textUi->firstItem + 1);
+		if (obj > 0)
+			runInputScript(kInventoryClickArea, obj, 0);
+		return;
+	}
 	const int slot = getVerbSlot(id, 0);
 	if (slot && _verbs[slot].curmode == 1)
 		runInputScript(kVerbClickArea, id, right ? 2 : 1);

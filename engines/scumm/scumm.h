@@ -1478,7 +1478,16 @@ protected:
 	void updateLowerInterface(bool items);
 	Common::U32String lowerInterfaceText(int slot);
 	Common::String lowerInterfaceBytes(int slot);
-	void sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<int> &verbSlots);
+	struct LowerText {
+		Common::String bytes; // In the game's font codes
+		int charset = -1;     // -1: none
+		int id = 0;
+	};
+	LowerText lowerTextOfSlot(int slot);
+	Common::String lowerInterfaceName(const byte *name);
+	void sendLowerInterfaceTexts(const LowerText &sentence, const Common::Array<LowerText> &verbs);
+	// Versions 1 and 2 build the sentence in the engine
+	virtual Common::String lowerInterfaceSentence() { return Common::String(); }
 	void handleLowerInterfaceTap(int what, int id);
 	void clearLowerInterface(bool blank = false);
 	void addTextArrows(OSystem::LowerInterface &next, int up, int down, bool always);

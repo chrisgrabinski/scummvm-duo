@@ -1,0 +1,28 @@
+{
+  "comment": "Maniac Mansion, version 2 (enhanced): as the Zak layout. Colours are guesses from the EGA palette (verbs green, items and sentence magenta), not measured yet. Items 1001 and up from the engine's inventory.",
+  "base": "atlantis",
+  "surface": "#000000",
+  "section-border-color": "#000000",
+  "action-color": "#aa00aa",
+  "action-font-pixel": 4,
+  "talk-font-step": -1,
+  "tile-border-width": 0,
+  "tile-bg": "#001a00",
+  "tile-border-light": "transparent",
+  "tile-border-shadow": "transparent",
+  "tile-color": "#00aa00",
+  "tile-color-active": "#ffff55",
+  "item-color": "#aa00aa",
+  "verbs": {
+    "columns": 4,
+    "hide": [],
+    "font-scale": 1.25
+  },
+  "inventory": {
+    "columns": 2,
+    "text-items": [
+      1001,
+      1200
+    ]
+  }
+}

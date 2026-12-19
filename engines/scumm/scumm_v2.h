@@ -54,6 +54,7 @@ public:
 
 protected:
 	void addSplitScreenInventory(Common::Array<OSystem::SplitScreenElement> &elements) override;
+	Common::String lowerInterfaceSentence() override { return _sentenceBuf; }
 
 protected:
 	byte _hiLiteColorVerbArrow = 0x0E;
