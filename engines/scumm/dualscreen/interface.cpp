@@ -1130,32 +1130,43 @@ Common::U32String ScummEngine::lowerInterfaceText(int slot) {
 void ScummEngine::sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<int> &verbSlots) {
 	if (!_charset)
 		return;
-	// One row per line: the sentence's first, then each verb's lines (its id once per line)
+	// One row per word (the app flows them in its tiles): the sentence whole first, then each
+	// verb's words, its id once per word; the game's line breaks are gaps between words
 	Common::Array<int> slots;
 	Common::Array<Common::String> lines;
 	Common::Array<int> ids;
 	for (int i = -1; i < (int)verbSlots.size(); i++) {
 		const int slot = i < 0 ? sentenceSlot : verbSlots[i];
 		Common::String all = slot > 0 ? lowerInterfaceBytes(slot) : Common::String();
+		for (uint k = 0; k < all.size(); k++) {
+			if (all[k] == '\n')
+				all.setChar(' ', k);
+		}
 		if (i < 0) {
-			// The sentence stays one line
-			for (uint k = 0; k < all.size(); k++) {
-				if (all[k] == '\n')
-					all.setChar(' ', k);
-			}
+			slots.push_back(slot);
+			lines.push_back(all);
+			continue;
 		}
 		uint start = 0;
-		for (;;) {
+		bool any = false;
+		while (start < all.size()) {
+			while (start < all.size() && all[start] == ' ')
+				start++;
 			uint end = start;
-			while (end < all.size() && all[end] != '\n')
+			while (end < all.size() && all[end] != ' ')
 				end++;
-			slots.push_back(slot);
-			lines.push_back(Common::String(all.c_str() + start, end - start));
-			if (i >= 0)
+			if (end > start) {
+				slots.push_back(slot);
+				lines.push_back(Common::String(all.c_str() + start, end - start));
 				ids.push_back(_verbs[slot].verbid);
-			if (end >= all.size())
-				break;
-			start = end + 1;
+				any = true;
+			}
+			start = end;
+		}
+		if (!any) {
+			slots.push_back(slot);
+			lines.push_back(Common::String());
+			ids.push_back(_verbs[slot].verbid);
 		}
 	}
 

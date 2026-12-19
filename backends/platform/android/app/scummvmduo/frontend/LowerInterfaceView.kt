@@ -13,6 +13,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -275,7 +278,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	}
 
 	/** The sentence and verbs in the game's font: white text, black for the font's own shadow; one bitmap per line. */
-	private class FontText(val lines: List<Bitmap>, val ownShadow: Boolean)
+	private class FontText(val words: List<Bitmap>, val ownShadow: Boolean)
 	private var sentenceText: FontText? = null
 	private var verbTexts: Map<Int, FontText> = emptyMap()
 
@@ -351,26 +354,87 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	 * 2 px down and right, as with Roboto.
 	 */
 	private fun drawFontText(canvas: Canvas, t: FontText, r: RectF, padding: Float, size: Float, color: Int, shadow: Int) {
-		val lineH = t.lines.maxOf { it.height }
-		val textW = t.lines.maxOf { it.width }
+		// On one line, centred, smaller pixels if it must (verbs, the sentence)
+		val lineH = t.words.maxOf { it.height }
+		val textW = t.words.sumOf { it.width } + (t.words.size - 1) * spaceWidth()
 		val roomW = r.width() - 2 * padding
 		val roomH = r.height() - 2 * padding
 		var k = fontScale(size).toFloat()
-		k = min(k, max(1f, floor(min(roomW / textW, roomH / (lineH * t.lines.size)))))
-		val shadowColor = if (Color.alpha(shadow) > 0) shadow else Color.BLACK
-		val top = r.centerY() - lineH * k * t.lines.size / 2
-		for ((n, b) in t.lines.withIndex()) {
-			val w = b.width * k
-			val y = top + n * lineH * k
-			val dst = RectF(r.centerX() - w / 2, y, r.centerX() + w / 2, y + b.height * k)
-			val src = Rect(0, 0, b.width, b.height)
-			if (!t.ownShadow && Color.alpha(shadow) > 0) {
-				fontPaint.colorFilter = tint(shadow, shadow)
-				canvas.drawBitmap(b, src, RectF(dst.left + u(2f), dst.top + u(2f), dst.right + u(2f), dst.bottom + u(2f)), fontPaint)
+		k = min(k, max(1f, floor(min(roomW / textW, roomH / lineH))))
+		drawWords(canvas, t, listOf(t.words), r.centerX() - textW * k / 2, r.centerY() - lineH * k / 2, k, color, shadow)
+	}
+
+	/** A text in the game's font flowing in [r] like any text: left-aligned, wrapped at its width. */
+	private fun drawFontFlow(canvas: Canvas, t: FontText, r: RectF, padding: Float, size: Float, color: Int, shadow: Int) {
+		val k = fontScale(size).toFloat()
+		val lines = wrapWords(t, (r.width() - 2 * padding) / k)
+		val lineH = t.words.maxOf { it.height }
+		drawWords(canvas, t, lines, r.left + padding, r.centerY() - lines.size * lineH * k / 2, k, color, shadow)
+	}
+
+	/** The gap between words, in font pixels. */
+	private fun spaceWidth() = max(2, Math.round(fontHeight * 0.35f))
+
+	/** [t]'s words in lines no wider than [width] font pixels. */
+	private fun wrapWords(t: FontText, width: Float): List<List<Bitmap>> {
+		val lines = mutableListOf<MutableList<Bitmap>>()
+		var w = 0
+		for (word in t.words) {
+			val line = lines.lastOrNull()
+			if (line != null && w + spaceWidth() + word.width <= width) {
+				line.add(word)
+				w += spaceWidth() + word.width
+			} else {
+				lines.add(mutableListOf(word))
+				w = word.width
 			}
-			fontPaint.colorFilter = tint(color, shadowColor)
-			canvas.drawBitmap(b, src, dst, fontPaint)
 		}
+		return lines
+	}
+
+	private fun drawWords(canvas: Canvas, t: FontText, lines: List<List<Bitmap>>, left: Float, top: Float, k: Float, color: Int, shadow: Int) {
+		val lineH = t.words.maxOf { it.height }
+		val shadowColor = if (Color.alpha(shadow) > 0) shadow else Color.BLACK
+		for ((n, line) in lines.withIndex()) {
+			var x = left
+			val y = top + n * lineH * k
+			for (b in line) {
+				val dst = RectF(x, y, x + b.width * k, y + b.height * k)
+				val src = Rect(0, 0, b.width, b.height)
+				if (!t.ownShadow && Color.alpha(shadow) > 0) {
+					fontPaint.colorFilter = tint(shadow, shadow)
+					canvas.drawBitmap(b, src, RectF(dst.left + u(2f), dst.top + u(2f), dst.right + u(2f), dst.bottom + u(2f)), fontPaint)
+				}
+				fontPaint.colorFilter = tint(color, shadowColor)
+				canvas.drawBitmap(b, src, dst, fontPaint)
+				x += (b.width + spaceWidth()) * k
+			}
+		}
+	}
+
+	/** Roboto flowing in [r]: left-aligned, wrapped at its width. */
+	private fun flowLayout(s: String, width: Int): StaticLayout =
+		StaticLayout.Builder.obtain(s, 0, s.length, flowPaint, max(1, width)).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build()
+
+	private val flowPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+
+	private fun drawFlow(canvas: Canvas, s: String, r: RectF, padding: Float, color: Int, shadow: Int) {
+		flowPaint.set(text)
+		flowPaint.textAlign = Paint.Align.LEFT
+		val layout = flowLayout(s.replace('\n', ' '), (r.width() - 2 * padding).toInt())
+		val top = r.centerY() - layout.height / 2f
+		if (Color.alpha(shadow) > 0) {
+			flowPaint.color = shadow
+			canvas.save()
+			canvas.translate(r.left + padding + u(2f), top + u(2f))
+			layout.draw(canvas)
+			canvas.restore()
+		}
+		flowPaint.color = color
+		canvas.save()
+		canvas.translate(r.left + padding, top)
+		layout.draw(canvas)
+		canvas.restore()
 	}
 
 	/** The game font's whole multiple for a text [size] high. */
@@ -480,8 +544,16 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		// Each answer's tile is a verb tile and a line more for each line break
 		val gameFont = s.verbGameFont && fontHeight > 0
 		text.textSize = u(s.fontSize)
-		val talkLineH = if (gameFont) (fontScale(u(s.fontSize) * 0.8f * s.gameFontScale) * fontHeight).toFloat() else text.fontSpacing
-		talkHeights = talkLines.map { v -> talkTileH + (st.verbNames[v].count { it == '\n' }) * talkLineH }
+		// Each answer's tile is a verb tile, or taller for the lines its text flows to
+		val pad = u(s.spaceMd) + u(s.tileBorderWidth)
+		val flowW = talkListRect.width() - 2 * pad
+		val k = fontScale(u(s.fontSize) * 0.8f * s.gameFontScale)
+		talkHeights = talkLines.map { v ->
+			val font = if (gameFont) verbTexts[st.verbIds[v]] else null
+			val textH = if (font != null) wrapWords(font, flowW / k).size * font.words.maxOf { it.height } * k.toFloat()
+				else { flowPaint.set(text); flowLayout(st.verbNames[v].replace('\n', ' '), flowW.toInt()).height.toFloat() }
+			max(talkTileH, textH + 2 * pad)
+		}
 
 		scroll = scroll.coerceIn(0f, maxScroll())
 	}
@@ -539,9 +611,9 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			text.color = color
 			val font = if (s.verbGameFont) verbTexts[st.verbIds[v]] else null
 			if (font != null)
-				drawFontText(canvas, font, r, u(s.spaceMd) + u(s.tileBorderWidth), u(s.fontSize) * 0.8f * s.gameFontScale, color, shadow)
+				drawFontFlow(canvas, font, r, u(s.spaceMd) + u(s.tileBorderWidth), u(s.fontSize) * 0.8f * s.gameFontScale, color, shadow)
 			else
-				drawFitted(canvas, st.verbNames[v], r, u(s.spaceMd) + u(s.tileBorderWidth), shadow)
+				drawFlow(canvas, st.verbNames[v], r, u(s.spaceMd) + u(s.tileBorderWidth), color, shadow)
 		}
 		canvas.restore()
 		for (a in 0..1)
