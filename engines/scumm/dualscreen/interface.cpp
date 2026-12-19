@@ -1090,17 +1090,19 @@ Common::String ScummEngine::lowerInterfaceBytes(int slot) {
 	convertMessageToString(msg, buf, sizeof(buf));
 	buf[sizeof(buf) - 1] = 0;
 	// convertMessageToString keeps the game's control codes: 0xFF 1 is a line break (long
-	// answers), 2, 3 and 8 stand alone, 9 to 14 take two bytes more
+	// answers), 2, 3 and 8 stand alone, 9 to 14 take two bytes more, which may be 0 (the
+	// voice of an answer in the talkie versions comes first: 0xFF 10 four times)
 	Common::String text;
-	for (const byte *b = buf; *b; b++) {
-		if (*b == 0xFF && b[1]) {
+	const byte *bufEnd = buf + sizeof(buf);
+	for (const byte *b = buf; b < bufEnd && *b; b++) {
+		if (*b == 0xFF && b + 1 < bufEnd && b[1]) {
 			const byte code = *++b;
 			if (code == 1)
 				text += '\n';
-			else if (code >= 9 && code <= 14) {
-				for (int k = 0; k < 2 && b[1]; k++)
-					b++;
-			}
+			else if (code >= 9 && code <= 14)
+				b = MIN(b + 2, bufEnd - 1);
+		} else if (*b == 127 && _game.id == GID_INDY4 && text.empty()) {
+			// The bullet before Fate of Atlantis' answers: each has its own tile
 		} else if (*b < ' ') {
 			text += ' ';
 		} else if (*b != '@') {
@@ -1114,14 +1116,6 @@ Common::String ScummEngine::lowerInterfaceBytes(int slot) {
 Common::U32String ScummEngine::lowerInterfaceText(int slot) {
 	const Common::String bytes = lowerInterfaceBytes(slot);
 	Common::String text;
-	{
-		// TEMPORARY (conversation texts): the raw bytes first, for files/duo-interface.txt
-		const byte *msg = getResourceAddress(rtVerb, slot);
-		text = "RAW[";
-		for (int k = 0; msg && k < 40 && msg[k]; k++)
-			text += Common::String::format("%02x.", msg[k]);
-		text += "] ";
-	}
 	for (uint i = 0; i < bytes.size(); i++) {
 		// Day of the Tentacle's verb font draws "oo" and "ll" as one glyph each, to fit the plates
 		if (_game.id == GID_TENTACLE && (byte)bytes[i] == 0xB0)
