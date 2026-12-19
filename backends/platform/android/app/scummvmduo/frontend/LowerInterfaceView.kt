@@ -274,23 +274,50 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	private var sentenceText: FontText? = null
 	private var verbTexts: Map<Int, FontText> = emptyMap()
 
+	/** The verbs' height in font pixels (the rows they draw in): one scale for all texts. */
+	private var fontHeight = 0
+
 	fun setTexts(rows: List<Bitmap>, verbIds: IntArray) {
-		fun trim(b: Bitmap): FontText? {
+		// The rows are as high as the tallest font: each text keeps the rows with pixels, the
+		// verbs all the same band (so that they share one size), the sentence that band and its own
+		class Ink(val right: Int, val top: Int, val bottom: Int, val shadow: Boolean)
+		fun ink(b: Bitmap): Ink? {
 			val px = IntArray(b.width * b.height)
 			b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
 			var right = 0
+			var top = b.height
+			var bottom = 0
 			var shadow = false
 			for (i in px.indices) {
 				if (px[i] != 0) {
 					right = max(right, i % b.width + 1)
+					top = min(top, i / b.width)
+					bottom = max(bottom, i / b.width + 1)
 					if (px[i] and 0xFFFFFF == 0)
 						shadow = true
 				}
 			}
-			return if (right == 0) null else FontText(Bitmap.createBitmap(b, 0, 0, right, b.height), shadow)
+			return if (right == 0) null else Ink(right, top, bottom, shadow)
 		}
-		sentenceText = rows.getOrNull(0)?.let { trim(it) }
-		verbTexts = verbIds.indices.mapNotNull { i -> rows.getOrNull(i + 1)?.let { b -> trim(b)?.let { verbIds[i] to it } } }.toMap()
+		fun crop(b: Bitmap, i: Ink, top: Int, bottom: Int) = FontText(Bitmap.createBitmap(b, 0, top, i.right, bottom - top), i.shadow)
+		val inks = rows.map { ink(it) }
+		val verbInks = inks.drop(1).filterNotNull()
+		var top = verbInks.minOfOrNull { it.top } ?: 0
+		var bottom = verbInks.maxOfOrNull { it.bottom } ?: 0
+		fontHeight = bottom - top
+		verbTexts = verbIds.indices.mapNotNull { i ->
+			val b = rows.getOrNull(i + 1) ?: return@mapNotNull null
+			val v = inks.getOrNull(i + 1) ?: return@mapNotNull null
+			verbIds[i] to crop(b, v, top, bottom)
+		}.toMap()
+		sentenceText = inks.getOrNull(0)?.let { s ->
+			if (fontHeight == 0) {
+				top = s.top
+				bottom = s.bottom
+				fontHeight = bottom - top
+			}
+			crop(rows[0], s, min(top, s.top), max(bottom, s.bottom))
+		}
 		invalidate()
 	}
 
@@ -312,7 +339,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		val b = t.bitmap
 		val roomW = r.width() - 2 * padding
 		val roomH = r.height() - 2 * padding
-		var k = max(1f, Math.round(size / b.height).toFloat())
+		var k = max(1f, Math.round(size / max(1, fontHeight)).toFloat())
 		k = min(k, max(1f, floor(min(roomW / b.width, roomH / b.height))))
 		val w = b.width * k
 		val h = b.height * k
