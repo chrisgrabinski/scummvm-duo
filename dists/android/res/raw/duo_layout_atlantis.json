@@ -14,6 +14,7 @@
   "section-border-color": "#4e4534",
   "action-color": "#048d97",
   "action-font-size": 24,
+  "action-font": "game",
   "tile-border-width": 2,
   "tile-bg": "#4e4534",
   "tile-border-light": "#5f5644",
