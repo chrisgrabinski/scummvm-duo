@@ -17,7 +17,7 @@
   "characters": {
     "1": {
       "comment": "Bernard",
-      "action-color": "#0055aa",
+      "action-color": "#00478f",
       "tile-bg": "#13000f",
       "tile-color": "#00478f",
       "tile-color-active": "#ff8b27",
@@ -25,7 +25,7 @@
     },
     "3": {
       "comment": "Hoagie",
-      "action-color": "#78b830",
+      "action-color": "#006700",
       "tile-bg": "#13000f",
       "tile-color": "#006700",
       "tile-color-active": "#ff1300",
@@ -33,7 +33,7 @@
     },
     "2": {
       "comment": "Laverne",
-      "action-color": "#36a8b8",
+      "action-color": "#006f7f",
       "tile-bg": "#13000f",
       "tile-color": "#006f7f",
       "tile-color-active": "#ffff00",

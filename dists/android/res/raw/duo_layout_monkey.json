@@ -3,7 +3,7 @@
   "base": "atlantis",
   "surface": "#000000",
   "section-border-color": "#000000",
-  "action-color": "#a848a8",
+  "action-color": "#7f287f",
   "tile-border-width": 0,
   "tile-bg": "#100010",
   "tile-border-light": "transparent",
