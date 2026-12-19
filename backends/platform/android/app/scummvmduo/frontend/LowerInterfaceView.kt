@@ -106,6 +106,7 @@ class LowerInterfaceStyle(json: JSONObject) {
 		private val layouts = mapOf(
 			"atlantis" to R.raw.duo_layout_atlantis,
 			"monkey" to R.raw.duo_layout_monkey,
+			"monkey2" to R.raw.duo_layout_monkey2,
 			"tentacle" to R.raw.duo_layout_tentacle,
 		)
 

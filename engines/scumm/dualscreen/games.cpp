@@ -39,7 +39,7 @@ static const SplitInventory kTentacle= { 34,  0,   0,   3,   0, 200,   6,  208, 
 static const DualScreenGame kGames[] = {
 	//  game          style               touch                   inventory  verbBox slotGrid inBox  snapshot custom
 	{ GID_MONKEY,   kSplitStylePanel, kLowerTouchItems,       &kMonkey1, false, false, false, false, true  },
-	{ GID_MONKEY2,  kSplitStylePanel, kLowerTouchItems,       &kMonkey2, false, true,  false, false, false },
+	{ GID_MONKEY2,  kSplitStylePanel, kLowerTouchItems,       &kMonkey2, false, true,  false, false, true  },
 	{ GID_INDY4,    kSplitStyleBoxes, kLowerTouchItems,       &kIndy4,   false, false, true,  false, true  },
 	{ GID_TENTACLE, kSplitStylePanel, kLowerTouchItems,       &kTentacle,true,  false, false, false, true  },
 	{ GID_SAMNMAX,  kSplitStyleNone,  kLowerTouchPanelScript, nullptr,   false, false, false, true,  false },
