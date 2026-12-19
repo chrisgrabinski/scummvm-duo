@@ -1,5 +1,5 @@
 {
-  "comment": "Day of the Tentacle: the Fate of Atlantis design with one colour theme per kid (Chris, 2026-12-18). characters: by actor number (VAR_EGO: 1 Bernard, 2 Laverne, 3 Hoagie; Hoagie checked by Chris on the Duo), each over the rest of this file. Colours updated by Chris 2026-12-19: pressed is halfway between tile-color and tile-color-active, one shadow for all states.",
+  "comment": "Day of the Tentacle: the Fate of Atlantis design with one colour theme per kid. characters: by actor number (VAR_EGO: 1 Bernard, 2 Laverne, 3 Hoagie; Hoagie checked on the Duo), each over the rest of this file. Colours updated 2026-12-19: pressed is halfway between tile-color and tile-color-active, one shadow for all states.",
   "base": "atlantis",
   "action-font-pixel": 4,
   "talk-font-step": -1,

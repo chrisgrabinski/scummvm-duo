@@ -8,62 +8,50 @@ adventures the way a dual-screen handheld is meant to be used:
 - **Bottom screen:** the interface, laid out for touch: the sentence line, the verbs and the
   inventory stacked vertically, with larger text and bigger tap targets.
 
-**Current state:** the two areas are drawn stacked in a single app window. That works on a
-normal phone or tablet and on a device where one window spans both panels. It has **not** been
-tried on a Retroid Pocket Duo or an AYN Thor, and **sending each area to its own physical
-display is not implemented yet**. So on a handheld with two separate displays, the app currently
-shows both areas on one of them. Driving the second display is the main piece of work still to do.
-
 This fork is not affiliated with or endorsed by the ScummVM team. For the regular ScummVM, see
 the [official site](https://www.scummvm.org/). The original project README is kept in
 [README.scummvm.md](README.scummvm.md).
 
-## Status
+## What it does
 
-Checked on a Pixel 9 Pro by looking at the result (Zak, Fate of Atlantis and Monkey Island VGA), not by automated tests:
+- **Two screens:** the scene on the top display, a touch interface on the bottom display.
+- **Touch interfaces made for the bottom screen** for these games:
 
-| Game | Layout |
-| --- | --- |
-| Zak McKracken (v2); Maniac Mansion (v1/v2) uses the same code but was not looked at | Sentence line, verbs in at most 4 columns (extra verbs on a last row), inventory 2 per row with scroll arrows |
-| Indiana Jones and the Fate of Atlantis | Whole verb box, stretched to full width with equal columns, above all the inventory items in a grid filling the room below (items not checked on a phone yet) |
-| The Secret of Monkey Island (VGA) | Same as Fate of Atlantis (CD version) |
-| Monkey Island 2: LeChuck's Revenge | Like Monkey Island (VGA). Conversation lines are shown as rows. Checked on a phone, except all the inventory items |
-| Other SCUMM v3-v5 games | Scene on top, the original bottom strip stretched below it |
-| Day of the Tentacle | Like Monkey Island (VGA), verbs centered on their plates, and all the inventory items (not only six) in a grid filling the room below the verbs. Not checked on a phone yet |
-| Sam & Max Hit the Road | The live scene on the top screen and the cardboard-box inventory permanently on the bottom screen; tapping it runs the game's own box script. Verb icons and the look verb on an item checked on a phone. The button that opens the game's box is removed, so the game's own box no longer opens |
-| The Curse of Monkey Island (v8) | The scene on the top screen; the chest is always visible on the bottom screen and tapping it clicks at the same place. The verb coin of a right click on an item opens on the bottom screen, items react to hovering, and a right click on the top screen does not open the game's own inventory. Checked on a phone |
-| SCUMM v7 and HE games, Mac / FM Towns / NES versions | Unchanged (normal full-screen layout) |
+  | Game | Bottom screen |
+  | --- | --- |
+  | Indiana Jones and the Fate of Atlantis, The Secret of Monkey Island (CD), Monkey Island 2, Day of the Tentacle | Large verb tiles, the items as pictures in a grid, conversations as one tile per answer with scroll buttons. Each game in its own colours (Day of the Tentacle: one theme per kid) |
+  | Indiana Jones and the Last Crusade, The Secret of Monkey Island (floppy), Zak McKracken (Amiga, FM Towns), Maniac Mansion (v2) | The same layout in the game's own font and colours, the items as text in two columns of tiles. Indy3's travel destinations and Monkey Island's sword-fight insults use the conversation view |
+  | Sam & Max Hit the Road | The cardboard-box inventory stays on the bottom screen |
+  | The Curse of Monkey Island | The chest stays on the bottom screen |
+  | Other SCUMM games | The game's own interface strip, enlarged, on the bottom screen |
 
-Everything else in ScummVM behaves as in upstream. Only the SCUMM engine is wired up.
-Cutscenes without a verb bar use the normal full-screen layout.
+- **Every other game ScummVM supports** plays as usual on the top screen.
+- **A game library** with covers: add a folder, pick a game, change its settings (touch mode,
+  music, subtitles, volume) without editing `scummvm.ini`. Works with a controller.
+- **An in-game menu on the bottom screen** (Start): resume, save, load, delete saves, quit to
+  the library.
+- Mouse touch mode by default; a long press on the bottom screen is a right click.
+- The app checks for a newer release on request (Settings).
+
+Made for and tested on the **Retroid Pocket Duo**. Other Android devices with two displays,
+such as the AYN Thor, should work but have not been tested.
+
+## Installing
+
+1. Download `ScummVM-Duo.apk` from the [latest release](https://github.com/chrisgrabinski/scummvm-duo/releases/latest)
+   (or add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) to get updates).
+2. Install it. It needs Android 11 or newer on a 64-bit ARM device.
+3. Open ScummVM Duo, add the folder with your games and start one.
+
+The app installs as `app.scummvmduo`, so it sits next to the official ScummVM.
+
+To turn the dual-screen layout off for a game, use the game's settings in the library.
 
 Known limitations:
 
-- Layouts for Fate of Atlantis and Monkey Island rely on fixed screen positions measured from
-  the VGA versions; other releases (EGA, Amiga, translations) may look off.
-- Zak and Maniac Mansion: the sentence line is scaled like the original, so it is smaller than
-  the verbs.
-- Only tested on one device (a Pixel 9 Pro, single screen) and a handful of rooms.
-- On a very tall portrait screen there is empty space between the scene and the interface.
-
-## Using it
-
-1. Download the APK from the latest GitHub Actions run or release, or build it yourself (see
-   [docs/duo/BUILDING.md](docs/duo/BUILDING.md)).
-2. Install it, open ScummVM, add your own copy of the game and start it.
-
-Tapping works best in mouse touch mode (tap to move the pointer and click). Choose it with the
-touch-mode button at the top right, or for all 2D games with `touch_mode_2d_games=mouse` in
-`scummvm.ini`. The layout does not change the touch mode itself.
-
-To turn the layout off, add this to `scummvm.ini` (in the app's data folder):
-
-```
-dual_screen=false
-```
-
-The app installs as `app.scummvmduo` (debug builds: `app.scummvmduo.debug`), so it sits next to
-the official ScummVM.
+- In Indiana Jones and the Last Crusade and Zak McKracken (FM Towns) the items are listed in a
+  different order than on the game's own screen.
+- Some rooms and versions (translations, other platforms) have not been looked at.
 
 ## How it works
 

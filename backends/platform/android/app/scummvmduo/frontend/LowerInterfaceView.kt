@@ -255,7 +255,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 
 	val isActive: Boolean get() = visibility == VISIBLE
 
-	/** The last play state, written to files/duo-interface.txt (readable over adb) for new layouts. */
+	/** Debug builds: the last play state, written to files/duo-interface.txt (readable over adb) for new layouts. */
 	private fun dump(next: LowerInterfaceState) {
 		try {
 			val dir = context.getExternalFilesDir(null) ?: return
@@ -275,7 +275,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	}
 
 	fun setState(next: LowerInterfaceState?) {
-		if (next != null && (next.mode == LowerInterfaceState.MODE_PLAY || next.mode == LowerInterfaceState.MODE_TALK))
+		if (org.scummvm.scummvm.BuildConfig.DEBUG && next != null && (next.mode == LowerInterfaceState.MODE_PLAY || next.mode == LowerInterfaceState.MODE_TALK))
 			dump(next)
 		val key = next?.let { "${it.game}#${it.character}" }
 		if (next != null && next.game.isNotEmpty() && key != styleGame) {

@@ -87,8 +87,8 @@ jobs:
       - name: Run configure
         run: |
           mkdir -p build && cd build
-          # Every engine ScummVM builds for Android by default (Chris, 2026-12-17: play all
-          # games; those without dual-screen support use the top screen only)
+          # Every engine ScummVM builds for Android by default (all games are playable;
+          # those without dual-screen support use the top screen only)
           ../configure --host=android-arm64-v8a --enable-release --enable-detection-full
           grep -E '^(USE_|ENABLE_)' config.mk | sort > ../configured-features.txt
           cat ../configured-features.txt
@@ -151,6 +151,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/duo/releases
+          path: src
       - uses: actions/download-artifact@v4
         with:
           name: scummvm-duo-${{ github.sha }}
@@ -159,5 +163,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test -f out/ScummVM-Duo.apk || { echo "No signed APK: set the signing secrets first."; exit 1; }
+          # Notes from docs/duo/releases/<tag>.md. Not a pre-release: the app's update check
+          # asks for releases/latest, which skips pre-releases.
+          notes="src/docs/duo/releases/$GITHUB_REF_NAME.md"
+          test -f "$notes" || { echo "No release notes: $notes"; exit 1; }
           gh release create "$GITHUB_REF_NAME" out/ScummVM-Duo.apk -R "$GITHUB_REPOSITORY" \
-            --title "ScummVM Duo $GITHUB_REF_NAME" --generate-notes --prerelease
+            --title "ScummVM Duo ${GITHUB_REF_NAME#v}" --notes-file "$notes"

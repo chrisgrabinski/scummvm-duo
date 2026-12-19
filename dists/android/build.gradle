@@ -47,7 +47,7 @@ android {
         // R8 configuration files.
         proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), srcProperties['srcdir'] + '/dists/android/proguard-rules.pro'
 
-        versionName "0.1.0"
+        versionName "1.0.0"
 
         // ScummVM Duo: the NeoAssets developer application for the library's covers,
         // from the environment of the build (GitHub secrets), never from the repository
@@ -55,7 +55,7 @@ android {
         // The engines this build has (comma-separated ids from configure); empty means all
         buildConfigField "String", "ENGINES", "\"${System.getenv('SCUMMVMDUO_ENGINES') ?: ''}\""
         buildConfigField "String", "NEOASSETS_CLIENT_SECRET", "\"${System.getenv('NEOASSETS_CLIENT_SECRET') ?: ''}\""
-        versionCode 100
+        versionCode 10000
         // ScummVM Duo: own version, independent of ScummVM's scheme below.
         // versionCode = major * 10000 + minor * 100 + patch. Based on ScummVM 2026.4.0.
         // versioncode must be incremented for each market upload

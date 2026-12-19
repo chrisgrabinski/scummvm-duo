@@ -1,5 +1,5 @@
 {
-  "comment": "Indiana Jones and the Fate of Atlantis: Chris's design (CodePen, 2026-12-18). Lengths are CSS px of an 800 x 600 screen; the app scales them to the lower screen by min(width / 800, height / 600) and lets the grids reflow, as the CSS does. verbs.hide: verb numbers not shown (Walk to, which the game never draws: 10 here, 11 in Monkey Island; checked with files/duo-interface.txt).",
+  "comment": "Indiana Jones and the Fate of Atlantis: the ScummVM Duo design (2026-12-18). Lengths are CSS px of an 800 x 600 screen; the app scales them to the lower screen by min(width / 800, height / 600) and lets the grids reflow, as the CSS does. verbs.hide: verb numbers not shown (Walk to, which the game never draws: 10 here, 11 in Monkey Island; checked with files/duo-interface.txt).",
   "reference": {
     "width": 800,
     "height": 600
