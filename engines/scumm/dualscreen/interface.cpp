@@ -1372,6 +1372,8 @@ void ScummEngine::sendLowerInterfaceTexts(const LowerText &sentence, const Commo
 	const byte savedColor = _charset->getColor();
 	if (_game.version <= 3)
 		_charset->setColor(1);
+	// What colour 1 became (FM Towns: 0x11, both layers' nibbles)
+	const byte textColor = _game.version <= 3 ? _charset->getColor() : 1;
 
 	int width = 1, height = 1;
 	for (uint i = 0; i < lines.size(); i++) {
@@ -1397,6 +1399,16 @@ void ScummEngine::sendLowerInterfaceTexts(const LowerText &sentence, const Commo
 			const int chr = (byte)lines[i][k];
 			_charset->drawChar(chr, image, x, i * height);
 			x += _charset->getCharWidth(chr);
+		}
+	}
+
+	if (textColor != 1) {
+		for (int y = 0; y < image.h; y++) {
+			byte *row = (byte *)image.getBasePtr(0, y);
+			for (int x = 0; x < image.w; x++) {
+				if (row[x] == textColor)
+					row[x] = 1;
+			}
 		}
 	}
 
