@@ -4,7 +4,9 @@
 # aborts when one is missing)
 -keepclassmembers class org.scummvm.scummvm.ScummVM {
     *** duoMenu*(...);
+    *** duoInterface*(...);
 }
 -keepclassmembers class * extends org.scummvm.scummvm.ScummVM {
     *** duoMenu*(...);
+    *** duoInterface*(...);
 }
