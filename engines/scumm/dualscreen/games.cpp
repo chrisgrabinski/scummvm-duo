@@ -32,8 +32,9 @@ static const SplitInventory kMonkey2 = { 34,  0, 119,   4, 134, 200,   8,  208, 
 // devtools/duo/obim-rooms.py); room 96 has only 1243 and 1244. A slot has a black edge of 2 pixels
 // at the left and top and 1 at the right and bottom (measured on the Duo, 2026-12-19)
 static const SplitInventory kIndy4   = {342,  1, 126,   5, 141, 101,  10,  111,  161,   98,    0,  1261,  32, 24, 2, 2, 31, 23, 30, 933, 158, 0, 0 };
-// Day of the Tentacle: verbs 103-105 are the faces of the kids to switch to, at the right of the slots
-static const SplitInventory kTentacle= { 34,  0,   0,   3,   0, 200,   6,  208,  186,   60,  624,   624,  40, 24, 1, 0, 39, 22, 0,    0,   0, 103, 3 };
+// Day of the Tentacle: verbs 103-105 are the faces of the kids to switch to, at the right of the slots.
+// A slot's top row is black (seen on the Duo, 2026-12-19)
+static const SplitInventory kTentacle= { 34,  0,   0,   3,   0, 200,   6,  208,  186,   60,  624,   624,  40, 24, 1, 1, 39, 22, 0,    0,   0, 103, 3 };
 
 static const DualScreenGame kGames[] = {
 	//  game          style               touch                   inventory  verbBox slotGrid inBox  snapshot custom
