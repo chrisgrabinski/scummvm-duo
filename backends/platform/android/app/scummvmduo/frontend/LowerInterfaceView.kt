@@ -98,6 +98,8 @@ class LowerInterfaceStyle(json: JSONObject) {
 	val actionGameFont = json.optString("action-font") == "game"
 	/** The sentence in the game's font at this whole multiple of its pixels (0: from action-font-size). */
 	val actionFontPixel = json.optInt("action-font-pixel", 0)
+	/** Conversation answers in the game's font: whole steps of its pixels added to the verbs' size. */
+	val talkFontStep = json.optInt("talk-font-step", 0)
 	val verbWeight = json.getJSONObject("verbs").getDouble("weight").toFloat()
 	/** Verb numbers the design leaves out (Walk to, which the game keeps but never draws). */
 	val hiddenVerbs: Set<Int> = json.getJSONObject("verbs").optJSONArray("hide")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet()
@@ -606,8 +608,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	/** The room around an answer's text in its tile: twice the larger spacing. */
 	private fun talkPadding(s: LowerInterfaceStyle) = 2 * u(s.spaceMd) + u(s.tileBorderWidth)
 
-	/** Answers in the game's font: one step (a whole multiple of its pixels) under the verbs. */
-	private fun talkScale(s: LowerInterfaceStyle) = max(1, fontScale(u(s.fontSize) * 0.8f * s.gameFontScale) - 1)
+	/** Answers in the game's font: the verbs' size plus talk-font-step whole multiples of its pixels. */
+	private fun talkScale(s: LowerInterfaceStyle) = max(1, fontScale(u(s.fontSize) * 0.8f * s.gameFontScale) + s.talkFontStep)
 
 	private fun drawTalk(canvas: Canvas, s: LowerInterfaceStyle, st: LowerInterfaceState) {
 		section(canvas, talkSection, s)
