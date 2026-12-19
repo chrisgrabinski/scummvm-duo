@@ -486,7 +486,8 @@ ScummEngine::ScummEngine(OSystem *syst, const DetectorResult &dr)
 
 
 ScummEngine::~ScummEngine() {
-	clearLowerInterface();
+	// Black while the game closes (not the lower screen's last picture); reset at the next start
+	clearLowerInterface(true);
 	g_system->setFeatureState(OSystem::kFeatureSplitScreen, false);
 	g_system->setScreenSnapshotMode(OSystem::kSnapshotOff);
 
@@ -1016,6 +1017,8 @@ ScummEngine_v8::~ScummEngine_v8() {
 #pragma mark -
 
 Common::Error ScummEngine::init() {
+	// No themed interface from a game before (it left the lower screen black)
+	g_system->setLowerInterface(OSystem::LowerInterface());
 
 	const Common::FSNode gameDataDir(ConfMan.getPath("path"));
 

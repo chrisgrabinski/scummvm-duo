@@ -1480,7 +1480,7 @@ protected:
 	Common::String lowerInterfaceBytes(int slot);
 	void sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<int> &verbSlots);
 	void handleLowerInterfaceTap(int what, int id);
-	void clearLowerInterface();
+	void clearLowerInterface(bool blank = false);
 	OSystem::LowerInterface _lowerInterface;
 	bool _lowerInterfaceSent = false;
 	Common::Rect _splitSentenceRect;

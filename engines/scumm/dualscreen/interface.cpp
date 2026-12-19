@@ -1039,15 +1039,19 @@ void ScummEngine::updateLowerInterface(bool items) {
 		sendLowerInterfaceTexts(sentenceSlot, verbSlots);
 }
 
-void ScummEngine::clearLowerInterface() {
+// blank: black in the theme (when the game closes), else no themed interface
+void ScummEngine::clearLowerInterface(bool blank) {
 	if (!_lowerInterfaceSent)
 		return;
 	_lowerInterfaceSent = false;
 	_lowerInterface = OSystem::LowerInterface();
+	if (blank) {
+		_lowerInterface.mode = OSystem::LowerInterface::kModeBlank;
+		_lowerInterface.game = _game.gameid;
+	}
 	g_system->setLowerInterface(_lowerInterface);
 }
 
-// A verb's text as the game draws it, without the '@' it pads names with
 // A verb's text as the game's font codes, without the '@' fillers
 Common::String ScummEngine::lowerInterfaceBytes(int slot) {
 	const byte *msg = getResourceAddress(rtVerb, slot);

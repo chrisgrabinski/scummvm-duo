@@ -87,6 +87,8 @@ class LowerInterfaceStyle(json: JSONObject) {
 	val verbColumns = json.getJSONObject("verbs").getInt("columns")
 	/** "game": the verbs in the game's own font (pixels scaled in whole multiples), else Roboto. */
 	val verbGameFont = json.getJSONObject("verbs").optString("font") == "game"
+	/** The game font's size against font-size (rounded to whole multiples of its pixels). */
+	val gameFontScale = json.getJSONObject("verbs").optDouble("font-scale", 1.0).toFloat()
 	/** "game": the sentence line in the game's own font. */
 	val actionGameFont = json.optString("action-font") == "game"
 	val verbWeight = json.getJSONObject("verbs").getDouble("weight").toFloat()
@@ -484,7 +486,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		text.color = s.actionColor
 		val sentenceFont = sentenceText
 		if (s.actionGameFont && sentenceFont != null && st.sentence.isNotEmpty())
-			drawFontText(canvas, sentenceFont, actionRect, u(s.sectionBorderWidth), u(s.actionFontSize) * 0.8f, s.actionColor, s.tileShadow)
+			drawFontText(canvas, sentenceFont, actionRect, u(s.sectionBorderWidth), u(s.actionFontSize) * 0.8f * s.gameFontScale, s.actionColor, s.tileShadow)
 		else
 			drawFitted(canvas, st.sentence, actionRect, u(s.sectionBorderWidth), s.tileShadow)
 
@@ -507,7 +509,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			text.color = color
 			val font = if (s.verbGameFont) verbTexts[st.verbIds[i]] else null
 			if (font != null)
-				drawFontText(canvas, font, verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth), u(s.fontSize) * 0.8f, color, shadow)
+				drawFontText(canvas, font, verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth), u(s.fontSize) * 0.8f * s.gameFontScale, color, shadow)
 			else
 				drawFitted(canvas, st.verbNames[i], verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth), shadow)
 		}

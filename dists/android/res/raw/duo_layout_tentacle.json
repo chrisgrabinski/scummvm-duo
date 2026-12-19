@@ -47,6 +47,7 @@
   "verbs": {
     "hide": [
       11
-    ]
+    ],
+    "font-scale": 1.4
   }
 }
