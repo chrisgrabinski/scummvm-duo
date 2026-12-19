@@ -978,6 +978,74 @@ void ScummEngine::updateSplitScreen() {
 	}
 }
 
+// An inventory item's place (1 and up) by its name as the game's slots show it; 0: none
+int ScummEngine::textItemIndex(const Common::String &bytes) {
+	const int count = getInventoryCount(VAR(VAR_EGO));
+	for (int k = 1; k <= count && k <= 200; k++) {
+		const int obj = findInventory(VAR(VAR_EGO), k);
+		const byte *name = obj ? getObjOrActorName(obj) : nullptr;
+		if (name && !bytes.empty() && lowerInterfaceName(name) == bytes)
+			return k;
+	}
+	return 0;
+}
+
+// A tapped item (see _textTapObj): click its slot once the game shows it, else scroll the slots
+// toward it with the game's arrows, one click at a time, after the last one has changed them
+void ScummEngine::processTextTap() {
+	if (!_textTapObj)
+		return;
+	const TextInterface *ui = dualScreenGame(_game).text;
+	if (!ui || _userPut <= 0 || ++_textTapFrames > 600 || _textTapTries > 40) {
+		_textTapObj = 0;
+		return;
+	}
+	const byte *objName = getObjOrActorName(_textTapObj);
+	const Common::String name = objName ? lowerInterfaceName(objName) : Common::String();
+	Common::String shown;
+	int first = 0, last = 0;
+	for (int id = ui->firstItem; id <= ui->lastItem; id++) {
+		const int slot = getVerbSlot(id, 0);
+		if (!slot || _verbs[slot].curmode != 1)
+			continue;
+		const Common::String bytes = lowerInterfaceBytes(slot);
+		if (!bytes.empty() && bytes == name) {
+			runInputScript(kVerbClickArea, id, _textTapRight ? 2 : 1);
+			_textTapObj = 0;
+			return;
+		}
+		const int k = textItemIndex(bytes);
+		if (k > 0) {
+			first = first ? MIN(first, k) : k;
+			last = MAX(last, k);
+		}
+		shown += bytes + "|";
+	}
+	// Wait for the last scroll to show (up to half a second)
+	if (_textTapTries > 0 && shown == _textTapShown && _textTapFrames - _textTapScrolled < 30)
+		return;
+	int target = 0;
+	const int count = getInventoryCount(VAR(VAR_EGO));
+	for (int k = 1; k <= count && !target; k++) {
+		if (findInventory(VAR(VAR_EGO), k) == _textTapObj)
+			target = k;
+	}
+	int arrow = (first && target < first) ? ui->upArrow : ui->downArrow;
+	int slot = getVerbSlot(arrow, 0);
+	if (!slot || _verbs[slot].curmode != 1) {
+		arrow = arrow == ui->upArrow ? ui->downArrow : ui->upArrow;
+		slot = getVerbSlot(arrow, 0);
+	}
+	if (!target || !slot || _verbs[slot].curmode != 1) {
+		_textTapObj = 0;
+		return;
+	}
+	runInputScript(kVerbClickArea, arrow, 1);
+	_textTapShown = shown;
+	_textTapScrolled = _textTapFrames;
+	_textTapTries++;
+}
+
 // The verb the sentence starts with ("Pick up" in "Pick up whip"): the active one, or -1
 template<class T>
 static int activeVerb(const Common::Array<T> &verbs, const Common::U32String &sentence) {
@@ -1059,7 +1127,8 @@ void ScummEngine::updateLowerInterface(bool items) {
 		// The verbs are at the left; the inventory at their right is drawn from the items
 		if ((!textUi && v.curRect.left >= verbsRight) || text.empty())
 			continue;
-		if (textUi && v.verbid >= 120)
+		// Answers (120 and up) and Indiana Jones 3's travel destinations (90 and up, Cancel 92)
+		if (textUi && v.verbid >= 90 && v.verbid != 100)
 			textAnswers = true;
 		Placed placed;
 		placed.rect = v.curRect;
@@ -1096,6 +1165,36 @@ void ScummEngine::updateLowerInterface(bool items) {
 		}
 	}
 
+	// From version 3: the whole inventory in place of the game's few slots, when every slot shown
+	// is an item of it (else the slots as they are)
+	bool allItems = false;
+	if (textUi && !engineItems && !textItems.empty()) {
+		bool known = true;
+		for (uint i = 0; i < textItems.size() && known; i++)
+			known = textItemIndex(lowerInterfaceBytes(textItems[i].slot)) > 0;
+		if (known) {
+			allItems = true;
+			const int charset = _verbs[textItems[0].slot].charset_nr;
+			textItems.clear();
+			const int count = getInventoryCount(VAR(VAR_EGO));
+			for (int k = 1; k <= count && k <= 200; k++) {
+				const int obj = findInventory(VAR(VAR_EGO), k);
+				const byte *name = obj ? getObjOrActorName(obj) : nullptr;
+				Placed placed;
+				placed.text.bytes = name ? lowerInterfaceName(name) : Common::String();
+				if (placed.text.bytes.empty())
+					continue;
+				placed.text.charset = charset;
+				placed.text.id = 1000 + k;
+				placed.rect = Common::Rect(0, k, 1, k + 1);
+				placed.verb.id = placed.text.id;
+				placed.verb.name = Common::U32String(placed.text.bytes, getDialogCodePage());
+				placed.slot = 0;
+				textItems.push_back(placed);
+			}
+		}
+	}
+
 	Common::Array<LowerText> verbTexts; // In the order sent
 	if (verbs.empty() && !next.sentence.empty() && _userPut > 0) {
 		// The game hides the verbs and the items but keeps its sentence line (Monkey Island 2's
@@ -1127,7 +1226,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 			next.verbs.push_back(textItems[i].verb);
 			verbTexts.push_back(textItems[i].slot ? lowerTextOfSlot(textItems[i].slot) : textItems[i].text);
 		}
-		if (textUi->upArrow)
+		if (textUi->upArrow && !allItems)
 			addTextArrows(next, textUi->upArrow, textUi->downArrow, true);
 	} else if (items && !textUi) {
 		next.mode = OSystem::LowerInterface::kModePlay;
@@ -1445,6 +1544,15 @@ void ScummEngine::handleLowerInterfaceTap(int what, int id) {
 		const int obj = findInventory(VAR(VAR_EGO), id - textUi->firstItem + 1);
 		if (obj > 0)
 			runInputScript(kInventoryClickArea, obj, 0);
+		return;
+	}
+	// The whole inventory of version 3 and up (1001 and up): clicked through the game's slots
+	if (textUi && _game.version >= 3 && id > 1000 && id <= 1200) {
+		_textTapObj = findInventory(VAR(VAR_EGO), id - 1000);
+		_textTapRight = right;
+		_textTapFrames = _textTapTries = _textTapScrolled = 0;
+		_textTapShown.clear();
+		processTextTap();
 		return;
 	}
 	const int slot = getVerbSlot(id, 0);

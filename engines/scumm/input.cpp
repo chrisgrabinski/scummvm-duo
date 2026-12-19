@@ -407,6 +407,7 @@ void ScummEngine_v7::processInput() {
 #endif
 
 void ScummEngine::processInput() {
+	processTextTap(); // ScummVM Duo: a tapped item the game must scroll to first
 	Common::KeyState lastKeyHit = _keyPressed;
 	_keyPressed.reset();
 

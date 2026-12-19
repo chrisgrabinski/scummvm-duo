@@ -1485,6 +1485,14 @@ protected:
 	};
 	LowerText lowerTextOfSlot(int slot);
 	Common::String lowerInterfaceName(const byte *name);
+	// kSplitStyleText from version 3: the app shows the whole inventory; a tap on an item the
+	// game's slots don't show scrolls them with the game's arrows until they do, then clicks it
+	int _textTapObj = 0;
+	bool _textTapRight = false;
+	int _textTapFrames = 0, _textTapTries = 0, _textTapScrolled = 0;
+	Common::String _textTapShown;
+	void processTextTap();
+	int textItemIndex(const Common::String &bytes);
 	void sendLowerInterfaceTexts(const LowerText &sentence, const Common::Array<LowerText> &verbs);
 	// Versions 1 and 2 build the sentence in the engine
 	virtual Common::String lowerInterfaceSentence() { return Common::String(); }

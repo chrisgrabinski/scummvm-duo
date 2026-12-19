@@ -524,8 +524,11 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		val vh = verbSection.height() - 2 * inset
 		val ti = s.textItems
 		if (ti != null && st.mode == LowerInterfaceState.MODE_PLAY) {
-			verbOrder = st.verbIds.indices.filter { st.verbNames[it].isNotEmpty() && st.verbIds[it] !in ti }
-			textItemVerbs = st.verbIds.indices.filter { st.verbNames[it].isNotEmpty() && st.verbIds[it] in ti }
+			// The game's item slots, or the whole inventory (1001 and up), which the engine sends when
+			// it knows every item the slots show
+			fun isItem(id: Int) = id in ti || id > 1000
+			verbOrder = st.verbIds.indices.filter { st.verbNames[it].isNotEmpty() && !isItem(st.verbIds[it]) }
+			textItemVerbs = st.verbIds.indices.filter { st.verbNames[it].isNotEmpty() && isItem(st.verbIds[it]) }
 			textArrows = st.verbIds.indices.filter { st.verbNames[it].isEmpty() }.take(2)
 		} else {
 			verbOrder = st.verbIds.indices.toList()
