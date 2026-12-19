@@ -754,9 +754,11 @@ public:
 		Common::Array<LowerInterfaceVerb> verbs; ///< In the game's order: by rows, then columns
 		int items = 0;            ///< Items, drawn in the image set with setLowerInterfaceItems()
 		int character = 0;        ///< The actor played (VAR_EGO), for styles per character (Day of the Tentacle)
+		Common::Array<int> itemObjects; ///< The items' object numbers, so a style can place some apart (the kids' faces)
 
 		bool operator==(const LowerInterface &other) const {
-			return mode == other.mode && items == other.items && character == other.character && game == other.game && sentence == other.sentence && verbs == other.verbs;
+			return mode == other.mode && items == other.items && character == other.character && game == other.game &&
+			       sentence == other.sentence && verbs == other.verbs && itemObjects == other.itemObjects;
 		}
 		bool operator!=(const LowerInterface &other) const { return !(*this == other); }
 	};

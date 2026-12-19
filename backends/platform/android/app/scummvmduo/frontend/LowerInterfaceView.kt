@@ -33,6 +33,8 @@ class LowerInterfaceState(
 	val items: Int,
 	/** The actor played (VAR_EGO): a layout may have a style per character. */
 	val character: Int = 0,
+	/** The items' object numbers, in the order of [items]. */
+	val itemObjects: IntArray = IntArray(0),
 ) {
 	/** The same, without the verbs [hidden] names. */
 	fun withoutVerbs(hidden: Set<Int>): LowerInterfaceState {
@@ -40,7 +42,7 @@ class LowerInterfaceState(
 			return this
 		val keep = verbIds.indices.filter { verbIds[it] !in hidden }
 		return LowerInterfaceState(mode, game, sentence, keep.map { verbIds[it] }.toIntArray(),
-			keep.map { verbNames[it] }.toTypedArray(), keep.map { verbActive[it] }.toBooleanArray(), items, character)
+			keep.map { verbNames[it] }.toTypedArray(), keep.map { verbActive[it] }.toBooleanArray(), items, character, itemObjects)
 	}
 
 	companion object {
@@ -88,6 +90,15 @@ class LowerInterfaceStyle(json: JSONObject) {
 	val tileAspect = json.getJSONObject("inventory").getJSONArray("tile-aspect").let {
 		it.getDouble(0).toFloat() / it.getDouble(1).toFloat()
 	}
+	/** A fixed number of item columns; 0: as many of at least tile-min-width as fit. */
+	val inventoryColumns = json.getJSONObject("inventory").optInt("columns", 0)
+	/**
+	 * Items shown apart, in a column of tiles between the grid and the arrows (the kids' faces
+	 * in Day of the Tentacle): their object numbers, and how many tiles the column has.
+	 */
+	val sideObjects: List<Int> = json.getJSONObject("inventory").optJSONObject("side")?.optJSONArray("objects")
+		?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList()
+	val sideSlots = json.getJSONObject("inventory").optJSONObject("side")?.optInt("slots", 2) ?: 0
 
 	companion object {
 		// The games with a style of their own, by game id. A layout may name a "base" layout
@@ -191,6 +202,10 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	private val listRect = RectF()
 	private val arrowRects = arrayOf(RectF(), RectF())
 	private var columns = 1
+	/** The items in the grid (indexes into the state's items) and in the side tiles (null: empty). */
+	private var gridItems: List<Int> = emptyList()
+	private var sideItems: List<Int?> = emptyList()
+	private val sideRects = mutableListOf<RectF>()
 	private var tileW = 0f
 	private var tileH = 0f
 	private var scroll = 0f
@@ -206,7 +221,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		try {
 			val dir = context.getExternalFilesDir(null) ?: return
 			val text = buildString {
-				append("game ${next.game} character ${next.character} items ${next.items}\n")
+				append("game ${next.game} character ${next.character} items ${next.items}: ${next.itemObjects.joinToString(" ")}\n")
 				append("sentence ${next.sentence}\n")
 				for (i in next.verbIds.indices) {
 					val name = next.verbNames[i]
@@ -299,10 +314,27 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		val arrowH = (ih - gap) / 2
 		arrowRects[0].set(ix + iw - arrowW, iy, ix + iw, iy + arrowH)
 		arrowRects[1].set(ix + iw - arrowW, iy + arrowH + gap, ix + iw, iy + ih)
-		listRect.set(ix, iy, ix + iw - arrowW - gap, iy + ih)
-		columns = max(1, floor((listRect.width() + gap) / (u(s.tileMinWidth) + gap)).toInt())
-		tileW = (listRect.width() - (columns - 1) * gap) / columns
+		// The items placed apart, and the rest in the grid
+		val sideSet = s.sideObjects.toSet()
+		gridItems = (0 until st.items).filter { i -> st.itemObjects.getOrNull(i)?.let { it in sideSet } != true }
+		val apart = s.sideObjects.mapNotNull { obj -> st.itemObjects.indexOf(obj).takeIf { it >= 0 } }
+		sideItems = (0 until s.sideSlots).map { apart.getOrNull(it) }
+
+		// The grid, and the side column as wide as one of its tiles
+		val room = iw - arrowW - gap
+		val side = if (s.sideSlots > 0) 1 else 0
+		columns = if (s.inventoryColumns > 0) s.inventoryColumns
+			else max(1, floor((room + gap) / (u(s.tileMinWidth) + gap)).toInt() - side)
+		tileW = (room - (columns + side - 1) * gap) / (columns + side)
 		tileH = tileW / s.tileAspect
+		listRect.set(ix, iy, ix + columns * tileW + (columns - 1) * gap, iy + ih)
+		sideRects.clear()
+		if (side > 0) {
+			val sx = listRect.right + gap
+			val sh = (ih - (s.sideSlots - 1) * gap) / s.sideSlots
+			for (k in 0 until s.sideSlots)
+				sideRects.add(RectF(sx, iy + k * (sh + gap), sx + tileW, iy + k * (sh + gap) + sh))
+		}
 		scroll = scroll.coerceIn(0f, maxScroll())
 	}
 
@@ -310,7 +342,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	private fun tileRows(): Int {
 		val s = style ?: return 0
 		val gap = u(s.spaceSm)
-		val itemRows = ceil((state?.items ?: 0) / columns.toFloat()).toInt()
+		val itemRows = ceil(gridItems.size / columns.toFloat()).toInt()
 		val visibleRows = ceil((listRect.height() + gap) / (tileH + gap)).toInt()
 		return max(itemRows, visibleRows)
 	}
@@ -318,7 +350,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	private fun maxScroll(): Float {
 		val s = style ?: return 0f
 		val gap = u(s.spaceSm)
-		val itemRows = ceil((state?.items ?: 0) / columns.toFloat()).toInt()
+		val itemRows = ceil(gridItems.size / columns.toFloat()).toInt()
 		val content = itemRows * tileH + max(0, itemRows - 1) * gap
 		return max(0f, content - listRect.height())
 	}
@@ -370,11 +402,19 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			if (r.bottom < listRect.top || r.top > listRect.bottom)
 				continue
 			tile(canvas, r, s)
-			val picture = pictures.getOrNull(i + 1)
-			if (i < st.items && picture != null)
-				drawPicture(canvas, picture, r, u(s.spaceSm) + u(s.tileBorderWidth), pressedItem == i)
+			val item = gridItems.getOrNull(i) ?: continue
+			val picture = pictures.getOrNull(item + 1) ?: continue
+			drawPicture(canvas, picture, r, u(s.spaceSm) + u(s.tileBorderWidth), pressedItem == item)
 		}
 		canvas.restore()
+
+		// The items placed apart
+		for (k in sideRects.indices) {
+			tile(canvas, sideRects[k], s)
+			val item = sideItems.getOrNull(k) ?: continue
+			val picture = pictures.getOrNull(item + 1) ?: continue
+			drawPicture(canvas, picture, sideRects[k], u(s.spaceSm) + u(s.tileBorderWidth), pressedItem == item)
+		}
 
 		// Arrows
 		for (a in 0..1) {
@@ -529,7 +569,10 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 				pressedArrow = arrowRects.indexOfFirst { it.contains(e.x, e.y) }
 				if (listRect.contains(e.x, e.y)) {
 					val r = RectF()
-					pressedItem = (0 until st.items).firstOrNull { tileRect(it, r).contains(e.x, e.y) } ?: -1
+					pressedItem = gridItems.indices.firstOrNull { tileRect(it, r).contains(e.x, e.y) }?.let { gridItems[it] } ?: -1
+				}
+				sideRects.indexOfFirst { it.contains(e.x, e.y) }.takeIf { it >= 0 }?.let { k ->
+					pressedItem = sideItems.getOrNull(k) ?: -1
 				}
 				if (pressedVerb >= 0 || pressedItem >= 0)
 					handler.postDelayed(longPress, LONG_PRESS_MS)

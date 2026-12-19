@@ -129,7 +129,7 @@ public abstract class ScummVM implements SurfaceHolder.Callback,
 	// ScummVM Duo: the lower screen's own interface (duo-interface.cpp, LowerInterfaceView)
 	/** @noinspection unused */ @Keep
 	abstract protected void duoInterface(int mode, String game, String sentence, int[] verbIds, String[] verbNames,
-	                                     boolean[] verbActive, int items, int character);
+	                                     boolean[] verbActive, int[] itemObjects, int character);
 	/** @noinspection unused */ @Keep
 	abstract protected void duoInterfaceItems(int[] pixels, int width, int height, int cells);
 	/** @noinspection unused */ @Keep

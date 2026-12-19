@@ -932,6 +932,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 	} else if (items) {
 		next.mode = OSystem::LowerInterface::kModePlay;
 		next.items = _splitItems.size();
+		next.itemObjects = _splitItems;
 		// By rows, then columns
 		Common::sort(verbs.begin(), verbs.end(), [](const Placed &a, const Placed &b) {
 			if (ABS(a.rect.top - b.rect.top) > 3)

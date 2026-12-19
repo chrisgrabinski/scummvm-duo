@@ -6,6 +6,11 @@
   "tile-border-width": 0,
   "tile-border-light": "transparent",
   "tile-border-shadow": "transparent",
+  "inventory": {
+    "comment": "4 item columns; the faces of the other two kids (objects to switch to them) in two tiles next to the arrows. Object numbers: from files/duo-interface.txt with a save where the kids can switch.",
+    "columns": 4,
+    "side": { "slots": 2, "objects": [] }
+  },
   "characters": {
     "1": {
       "comment": "Bernard",
