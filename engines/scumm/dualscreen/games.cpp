@@ -1,0 +1,61 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "scumm/dualscreen/games.h"
+#include "common/str.h"
+#include "scumm/detection.h"
+
+namespace Scumm {
+
+//                                   script keep scroll per slot first slots arrow iconVar room empty default  w   h  l  t   r   b hidden keptOut
+static const SplitInventory kMonkey1 = { 34,  0, 118,   4, 133, 200,   8,  208,  376,   99, 1032,  1031,  40, 24, 1, 1, 39, 23, 0,    0,   0, 0, 0 };
+static const SplitInventory kMonkey2 = { 34,  0, 119,   4, 134, 200,   8,  208,  302,   94,  956,   897,  40, 24, 1, 1, 39, 23, 0,    0,   0, 0, 0 };
+// The item icons (1260-1385, 1261 the default) are images of room 98 (CD version, checked with
+// devtools/duo/obim-rooms.py); room 96 has only 1243 and 1244. A slot has a black edge of 2 pixels
+// at the left and top and 1 at the right and bottom (measured on the Duo, 2026-12-19)
+static const SplitInventory kIndy4   = {342,  1, 126,   5, 141, 101,  10,  111,  161,   98,    0,  1261,  32, 24, 2, 2, 31, 23, 30, 933, 158, 0, 0 };
+// Day of the Tentacle: verbs 103-105 are the faces of the kids to switch to, at the right of the slots.
+// A slot's top row is black (seen on the Duo, 2026-12-19)
+static const SplitInventory kTentacle= { 34,  0,   0,   3,   0, 200,   6,  208,  186,   60,  624,   624,  40, 24, 1, 1, 39, 22, 0,    0,   0, 103, 3 };
+
+static const DualScreenGame kGames[] = {
+	//  game          style               touch                   inventory  verbBox slotGrid inBox  snapshot custom
+	{ GID_MONKEY,   kSplitStylePanel, kLowerTouchItems,       &kMonkey1, false, false, false, false, true  },
+	{ GID_MONKEY2,  kSplitStylePanel, kLowerTouchItems,       &kMonkey2, false, true,  false, false, true  },
+	{ GID_INDY4,    kSplitStyleBoxes, kLowerTouchItems,       &kIndy4,   false, false, true,  false, true  },
+	{ GID_TENTACLE, kSplitStylePanel, kLowerTouchItems,       &kTentacle,true,  false, false, false, true  },
+	{ GID_SAMNMAX,  kSplitStyleNone,  kLowerTouchPanelScript, nullptr,   false, false, false, true,  false },
+	{ GID_CMI,      kSplitStyleNone,  kLowerTouchChest,       nullptr,   false, false, false, false, false },
+};
+
+static const DualScreenGame kClassic = { 0, kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, false };
+static const DualScreenGame kOther   = { 0, kSplitStyleNone,    kLowerTouchItems, nullptr, false, false, false, false, false };
+
+const DualScreenGame &dualScreenGame(const GameSettings &game) {
+	for (uint i = 0; i < ARRAYSIZE(kGames); i++) {
+		if (kGames[i].gameId == game.id)
+			return kGames[i];
+	}
+	// Versions 1 and 2 share one interface (version 0, the Commodore 64 Maniac Mansion, differs)
+	return (game.version == 1 || game.version == 2) ? kClassic : kOther;
+}
+
+} // End of namespace Scumm

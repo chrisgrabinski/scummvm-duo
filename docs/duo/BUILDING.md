@@ -21,6 +21,19 @@ gh run download <run-id> -R chrisgrabinski/scummvm-duo
 adb install -r scummvm-duo-*/out/ScummVM-Duo-debug.apk
 ```
 
+## Checking C++ files before pushing
+
+`devtools/duo/check-native.sh` compiles the C++ files changed since the last push (or the
+files named) for Android, one object at a time: seconds, little memory, no APK. It needs
+the NDK the CI image uses (r23c, 23.2.8568313) in `$ANDROID_NDK_ROOT` or
+`~/.local/share/android-ndk-r23c`. Java and Kotlin are only checked by the full build.
+
+## Branches and the build cache
+
+GitHub gives a branch the caches of its own branch and of the default branch (`duo`). A
+build on a branch with a cache takes about 6 minutes; on a new branch it starts from the
+`duo` cache, which is warm as long as `duo` is built now and then.
+
 ## On your own machine
 
 The Android port of ScummVM is built on Linux (or WSL on Windows). The scripts in

@@ -6,6 +6,8 @@ MODULE_OBJS := \
 	android.o \
 	events.o \
 	options.o \
+	duo-menu.o \
+	duo-interface.o \
 	touchcontrols.o
 
 ifdef NEED_ANDROID_CPUFEATURES

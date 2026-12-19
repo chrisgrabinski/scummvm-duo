@@ -370,7 +370,7 @@ void AndroidOptionsWidget::load() {
 	if (inAppDomain) {
 		_preferredTMMenusPopUp->setSelectedTag(loadTouchMode("touch_mode_menus", !inAppDomain, kTouchModeMouse));
 	}
-	_preferredTM2DGamesPopUp->setSelectedTag(loadTouchMode("touch_mode_2d_games", !inAppDomain, kTouchModeTouchpad));
+	_preferredTM2DGamesPopUp->setSelectedTag(loadTouchMode("touch_mode_2d_games", !inAppDomain, kTouchModeMouse));
 	_preferredTM3DGamesPopUp->setSelectedTag(loadTouchMode("touch_mode_3d_games", !inAppDomain, kTouchModeGamepad));
 
 	if (inAppDomain) {
@@ -494,7 +494,8 @@ void OSystem_Android::registerDefaultSettings(const Common::String &target) cons
 	ConfMan.registerDefault("onscreen_control", true);
 	ConfMan.registerDefault("ignore_game_safe_area", false);
 	ConfMan.registerDefault("touch_mode_menus", "mouse");
-	ConfMan.registerDefault("touch_mode_2d_games", "touchpad");
+	// ScummVM Duo: the games are point and click, so a tap clicks where it is
+	ConfMan.registerDefault("touch_mode_2d_games", "mouse");
 	ConfMan.registerDefault("touch_mode_3d_games", "gamepad");
 	ConfMan.registerDefault("orientation_menus", "auto");
 	ConfMan.registerDefault("orientation_games", "auto");
@@ -512,7 +513,7 @@ void OSystem_Android::applyTouchSettings(bool _3dMode, bool overlayShown) {
 		defaultMode = TOUCH_MODE_GAMEPAD;
 	} else {
 		setting = "touch_mode_2d_games";
-		defaultMode = TOUCH_MODE_TOUCHPAD;
+		defaultMode = TOUCH_MODE_MOUSE;
 	}
 
 	Common::String preferredTouchMode = ConfMan.get(setting);

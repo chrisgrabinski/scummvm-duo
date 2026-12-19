@@ -88,6 +88,13 @@ public abstract class ScummVM implements SurfaceHolder.Callback,
 
 	final public native String getNativeVersionInfo();
 
+	// ScummVM Duo: the surface of the lower display (null when it goes away), see LowerDisplay
+	final public native void setLowerSurface(android.view.Surface surface, int width, int height);
+	// ScummVM Duo: what the in-game menu on the lower display asks for (DuoMenu::Command)
+	final public native void duoMenuCommand(int command, int slot, String description);
+	// ScummVM Duo: a tap on the lower screen's own interface (OSystem::kLowerInterfaceTapVerb/Item)
+	final public native void duoInterfaceTap(int what, int id);
+
 	// CompatHelpers.WindowInsets.SystemInsetsListener interface
 	@Override
 	final public native void systemInsetsUpdated(int[] gestureInsets, int[] systemInsets, int[] cutoutInsets);
@@ -111,6 +118,21 @@ public abstract class ScummVM implements SurfaceHolder.Callback,
 	abstract protected void setWindowCaption(String caption);
 	/** @noinspection unused */ @Keep
 	abstract protected void showVirtualKeyboard(boolean enable);
+
+	// ScummVM Duo: the in-game menu on the lower display; false when there is none
+	abstract protected boolean duoMenuShow(String title, boolean canSave, boolean canLoad, int newSlot,
+	                                       int[] slots, String[] descriptions, String[] dates, boolean[] autosaves,
+	                                       int[] sizes, int[] pixels, String message);
+
+	abstract protected void duoMenuHide();
+
+	// ScummVM Duo: the lower screen's own interface (duo-interface.cpp, LowerInterfaceView)
+	/** @noinspection unused */ @Keep
+	abstract protected void duoInterface(int mode, String game, String sentence, int[] verbIds, String[] verbNames,
+	                                     boolean[] verbActive, int[] itemObjects, int character);
+	/** @noinspection unused */ @Keep
+	abstract protected void duoInterfaceItems(int[] pixels, int width, int height, int cells, boolean side);
+	abstract protected void duoInterfaceTexts(int[] pixels, int width, int height, int rowHeight, int[] verbIds);
 	/** @noinspection unused */ @Keep
 	abstract protected void showOnScreenControls(int enableMask);
 	/** @noinspection unused */ @Keep

@@ -80,6 +80,13 @@ protected:
 	void refreshScreen() override;
 
 private:
+	/**
+	 * ScummVM Duo: taps on the arrows of the item grid scroll it.
+	 * @return as filterLowerScreenEvent(), or -1 if the event is not for them.
+	 */
+	int filterItemGridEvent(Common::Event &event);
+	bool _gridArrowPressed = false;
+
 	OpenGL::Surface *_touchcontrols;
 	int _old_touch_mode;
 	bool _rendering3d;

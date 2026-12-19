@@ -22,35 +22,96 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ScummVM's unit tests, ours included (test/backends/: the lower screen's layout),
+  # built for Linux with the null backend; no engines are needed
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: ./configure --backend=null --disable-all-engines
+      - name: Build and run the tests
+        run: make -j"$(nproc)" test
+
   build:
     name: Build arm64 APK
     runs-on: ubuntu-latest
     container: scummvm/dockerized-toolchains:android
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
+      # All of ScummVM's engines take long to compile: ccache keeps the objects
+      # between runs, so a build after a small change only compiles what changed
+      # Gradle, its plugins and the app's libraries: downloading them failed now and then
+      # (plugin portal timeouts, 2026-12-18), and they rarely change
+      - name: Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('dists/android/build.gradle', 'dists/android/gradle/wrapper/gradle-wrapper.properties', 'dists/android/settings.gradle') }}
+          restore-keys: gradle-android-
+
+      - name: Compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-android-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            ccache-android-${{ github.ref_name }}-
+            ccache-android-
+
       - name: Configure
         run: |
+          command -v ccache >/dev/null || (apt-get update -qq && apt-get install -y -qq ccache >/dev/null) || true
           T="${ANDROID_TOOLCHAIN:-$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64}"
           echo "ANDROID_TOOLCHAIN=$T" >> "$GITHUB_ENV"
-          echo "CXX=$T/bin/aarch64-linux-android21-clang++" >> "$GITHUB_ENV"
+          # Where the Gradle cache step looks: the image keeps Gradle's files elsewhere, so
+          # nothing was cached ("Path(s) ... do(es) not exist", 2026-12-19)
+          echo "Gradle home was: ${GRADLE_USER_HOME:-unset}"
+          echo "GRADLE_USER_HOME=$HOME/.gradle" >> "$GITHUB_ENV"
+          if command -v ccache >/dev/null; then
+            echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+            echo "CCACHE_MAXSIZE=2G" >> "$GITHUB_ENV"
+            echo "CXX=ccache $T/bin/aarch64-linux-android21-clang++" >> "$GITHUB_ENV"
+          else
+            echo "CXX=$T/bin/aarch64-linux-android21-clang++" >> "$GITHUB_ENV"
+          fi
           echo "PKG_CONFIG_LIBDIR=$T/sysroot/usr/lib/aarch64-linux-android/21/pkgconfig" >> "$GITHUB_ENV"
           echo "$T/sysroot/usr/bin/aarch64-linux-android/21" >> "$GITHUB_PATH"
 
       - name: Run configure
         run: |
           mkdir -p build && cd build
-          ../configure --host=android-arm64-v8a --enable-release \
-            --disable-all-engines --enable-engine=scumm,scumm-7-8 --disable-detection-full
+          # Every engine ScummVM builds for Android by default (Chris, 2026-12-17: play all
+          # games; those without dual-screen support use the top screen only)
+          ../configure --host=android-arm64-v8a --enable-release --enable-detection-full
           grep -E '^(USE_|ENABLE_)' config.mk | sort > ../configured-features.txt
           cat ../configured-features.txt
+          # The engines built in, for the library: it greys out games of other engines
+          ENGINES=$(grep -E '^ENABLE_[A-Z0-9_]+ = (STATIC|DYNAMIC)_PLUGIN' config.mk | sed -E 's/^ENABLE_([A-Z0-9_]+) .*/\1/' | tr 'A-Z' 'a-z' | paste -sd, -)
+          echo "SCUMMVMDUO_ENGINES=$ENGINES" >> "$GITHUB_ENV"
+          echo "Engines: $ENGINES"
 
       - name: Build
+        env:
+          NEOASSETS_CLIENT_ID: ${{ secrets.NEOASSETS_CLIENT_ID }}
+          NEOASSETS_CLIENT_SECRET: ${{ secrets.NEOASSETS_CLIENT_SECRET }}
         run: |
           cd build
           make -j"$(nproc)"
-          make androidrelease
+          # Gradle strips native libraries only with the NDK named in build.gradle, which this
+          # image doesn't have: strip here (symbols and debug info, ~45 of 170 MB)
+          ls -l libscummvm.so
+          "$ANDROID_TOOLCHAIN/bin/llvm-strip" --strip-unneeded libscummvm.so
+          ls -l libscummvm.so
+          # Gradle sometimes fails to download a plugin (seen twice on 2026-12-18): try once more
+          make androidrelease || { sleep 30; make androidrelease; }
+          command -v ccache >/dev/null && ccache -s || true
 
       - name: Sign the release APK
         env:

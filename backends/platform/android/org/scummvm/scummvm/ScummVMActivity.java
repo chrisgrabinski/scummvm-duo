@@ -98,6 +98,188 @@ import java.util.Map;
 import java.util.TreeSet;
 
 public class ScummVMActivity extends Activity {
+
+	/**
+	 * ScummVM Duo: command line arguments from the frontend, for example to add
+	 * the games of a folder (--add --recursive --path=...).
+	 */
+	public static final String EXTRA_ARGS = "app.scummvmduo.ARGS";
+
+	// The arguments ScummVM starts with: the game in the intent's data, or the frontend's arguments
+	private static String[] argsFor(Intent intent) {
+		final String[] extra = intent.getStringArrayExtra(EXTRA_ARGS);
+		if (extra != null) {
+			final String[] args = new String[extra.length + 1];
+			args[0] = "ScummVM";
+			System.arraycopy(extra, 0, args, 1, extra.length);
+			return args;
+		}
+		final Uri data = intent.getData();
+		if (data == null) {
+			return new String[]{ "ScummVM" };
+		}
+		// "scummvm:<target>#slot=<n>" loads that save (devtools/duo/screenshots.sh)
+		final String fragment = data.getFragment();
+		if (fragment != null && fragment.matches("slot=\\d+")) {
+			return new String[]{ "ScummVM", "--save-slot=" + fragment.substring(5), data.getSchemeSpecificPart() };
+		}
+		return new String[]{ "ScummVM", data.getSchemeSpecificPart() };
+	}
+
+	// ScummVM Duo: a link to a target that is not in scummvm.ini would make ScummVM stop with a
+	// usage message (and end the process): say so and leave the running game, or show the library
+	private boolean refuseUnknownTarget(Intent intent, boolean openLibrary) {
+		if (intent.getStringArrayExtra(EXTRA_ARGS) != null)
+			return false;
+		final Uri data = intent.getData();
+		final String target = data == null ? null : data.getSchemeSpecificPart();
+		if (target == null || target.isEmpty() || app.scummvmduo.frontend.ScummVMIni.hasTarget(this, target))
+			return false;
+		Log.w(ScummVM.LOG_TAG, "No game with the target " + target);
+		Toast.makeText(this, "No game \"" + target + "\" in the library", Toast.LENGTH_LONG).show();
+		if (openLibrary)
+			startActivity(new Intent(this, app.scummvmduo.frontend.LibraryActivity.class));
+		return true;
+	}
+
+	// ScummVM Duo: shown over the black game screen while ScummVM looks through a folder for games
+	private View _addingOverlay;
+
+	private void updateAddingOverlay(Intent intent) {
+		final String[] extra = intent.getStringArrayExtra(EXTRA_ARGS);
+		final boolean adding = extra != null && java.util.Arrays.asList(extra).contains("--add");
+		if (_addingOverlay != null) {
+			((ViewGroup)_addingOverlay.getParent()).removeView(_addingOverlay);
+			_addingOverlay = null;
+		}
+		// The console output of --add, for the library (what was added) and for debugging
+		try {
+			final java.io.File dir = getExternalFilesDir(null);
+			if (adding && dir != null)
+				new java.io.File(dir, "add-folder.log").delete(); // not the last scan's progress
+			if (adding && dir != null)
+				android.system.Os.setenv("SCUMMVMDUO_STDOUT", new java.io.File(dir, "add-folder.log").getPath(), true);
+			else
+				android.system.Os.unsetenv("SCUMMVMDUO_STDOUT");
+		} catch (android.system.ErrnoException e) {
+			Log.w(ScummVM.LOG_TAG, "Could not set the add-folder log", e);
+		}
+		if (!adding)
+			return;
+		final float dp = getResources().getDisplayMetrics().density;
+		android.graphics.Typeface geist = null, geistMedium = null;
+		try {
+			geist = getResources().getFont(R.font.geist_regular);
+			geistMedium = getResources().getFont(R.font.geist_medium);
+		} catch (android.content.res.Resources.NotFoundException ignored) {
+		}
+		final android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+		box.setOrientation(android.widget.LinearLayout.VERTICAL);
+		box.setGravity(Gravity.CENTER);
+		box.setBackgroundColor(0xFF221A33);
+		box.setClickable(true);
+		box.setPadding((int)(160 * dp), 0, (int)(160 * dp), 0);
+
+		final android.widget.TextView title = new android.widget.TextView(this);
+		title.setText("Looking for games\u2026");
+		title.setTextColor(0xFFFFFFFF);
+		title.setTextSize(24);
+		title.setTypeface(geistMedium);
+		box.addView(title);
+
+		final android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+		bar.setIndeterminate(true);
+		bar.setMax(1000);
+		bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFFFFB648));
+		bar.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xFFFFB648));
+		bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF43375E));
+		final android.widget.LinearLayout.LayoutParams barParams =
+			new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int)(8 * dp));
+		barParams.topMargin = (int)(24 * dp);
+		barParams.bottomMargin = (int)(16 * dp);
+		box.addView(bar, barParams);
+
+		final android.widget.TextView where = new android.widget.TextView(this);
+		where.setTextColor(0xCCFFFFFF);
+		where.setTextSize(15);
+		where.setTypeface(geist);
+		where.setSingleLine(true);
+		where.setEllipsize(android.text.TextUtils.TruncateAt.START);
+		where.setGravity(Gravity.CENTER);
+		box.addView(where, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+		final android.widget.TextView found = new android.widget.TextView(this);
+		found.setTextColor(0xFFFFB648);
+		found.setTextSize(15);
+		found.setTypeface(geistMedium);
+		found.setPadding(0, (int)(6 * dp), 0, 0);
+		box.addView(found);
+
+		addContentView(box, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		_addingOverlay = box;
+
+		// Follows ScummVM's add-folder log: the folder it looks at, how many of the
+		// picked folder's subfolders are done, and the games found so far
+		final java.io.File log = new java.io.File(getExternalFilesDir(null), "add-folder.log");
+		final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+		handler.post(new Runnable() {
+			@Override
+			public void run() {
+				if (_addingOverlay != box)
+					return;
+				updateAddingProgress(log, bar, where, found);
+				handler.postDelayed(this, 250);
+			}
+		});
+	}
+
+	private static void updateAddingProgress(java.io.File log, android.widget.ProgressBar bar,
+			android.widget.TextView where, android.widget.TextView found) {
+		final java.util.List<String> lines;
+		try {
+			lines = java.nio.file.Files.readAllLines(log.toPath());
+		} catch (java.io.IOException | RuntimeException e) {
+			return;
+		}
+		String root = null, current = null;
+		int total = -1, games = 0;
+		final java.util.LinkedHashSet<String> topSeen = new java.util.LinkedHashSet<>();
+		for (String line : lines) {
+			if (line.startsWith("Looking in ")) {
+				final String path = line.substring(11);
+				if (root == null) {
+					root = path;
+				} else if (path.startsWith(root + "/")) {
+					final String rel = path.substring(root.length() + 1);
+					final int slash = rel.indexOf('/');
+					topSeen.add(slash < 0 ? rel : rel.substring(0, slash));
+				}
+				current = path;
+			} else if (line.startsWith("Subfolders: ") && total < 0) {
+				try {
+					total = Integer.parseInt(line.substring(12).trim());
+				} catch (NumberFormatException ignored) {
+				}
+			} else if (line.startsWith("Game Added")) {
+				games++;
+			}
+		}
+		if (root == null)
+			return;
+		if (total > 0) {
+			bar.setIndeterminate(false);
+			// The folder being looked at counts as half done
+			bar.setProgress((int)(1000 * Math.max(0, topSeen.size() - 0.5) / total));
+		}
+		String shown = Uri.decode(current.equals(root) ? root : current.substring(root.length() + 1));
+		if (current.equals(root)) {
+			final int colon = shown.lastIndexOf(':');
+			shown = shown.substring(colon + 1);
+		}
+		where.setText(total > 0 ? "Folder " + Math.max(1, topSeen.size()) + " of " + total + "  \u00b7  " + shown : shown);
+		found.setText(games == 0 ? "" : games + (games == 1 ? " new game found" : " new games found"));
+	}
+
 	/* Establish whether the hover events are available */
 	private static boolean _hoverAvailable;
 
@@ -822,6 +1004,94 @@ public class ScummVMActivity extends Activity {
 		}
 
 		@Override
+		protected boolean duoMenuShow(String title, boolean canSave, boolean canLoad, int newSlot,
+		                              int[] slots, String[] descriptions, String[] dates, boolean[] autosaves,
+		                              int[] sizes, int[] pixels, String message) {
+			final LowerDisplay lower = _lowerDisplay;
+			if (lower == null || !lower.isShowing())
+				return false;
+			java.util.ArrayList<app.scummvmduo.frontend.SaveSlot> saves = new java.util.ArrayList<>();
+			int offset = 0;
+			for (int i = 0; i < slots.length; ++i) {
+				final int w = sizes[i * 2], h = sizes[i * 2 + 1];
+				android.graphics.Bitmap thumbnail = null;
+				if (w > 0 && h > 0) {
+					thumbnail = android.graphics.Bitmap.createBitmap(pixels, offset, w, w, h, android.graphics.Bitmap.Config.ARGB_8888);
+					offset += w * h;
+				}
+				saves.add(new app.scummvmduo.frontend.SaveSlot(slots[i], descriptions[i], dates[i], autosaves[i], thumbnail));
+			}
+			final app.scummvmduo.frontend.MenuState state =
+				new app.scummvmduo.frontend.MenuState(title, canSave, canLoad, newSlot, saves, message);
+			runOnUiThread(new Runnable() {
+				public void run() {
+					lower.showMenu(state);
+				}
+			});
+			return true;
+		}
+
+		@Override
+		protected void duoInterface(int mode, String game, String sentence, int[] verbIds, String[] verbNames,
+		                            boolean[] verbActive, int[] itemObjects, int character) {
+			final LowerDisplay lower = _lowerDisplay;
+			if (lower == null)
+				return;
+			final app.scummvmduo.frontend.LowerInterfaceState state =
+				new app.scummvmduo.frontend.LowerInterfaceState(mode, game, sentence, verbIds, verbNames, verbActive, itemObjects.length, character, itemObjects);
+			runOnUiThread(new Runnable() {
+				public void run() {
+					lower.setInterface(state);
+				}
+			});
+		}
+
+		@Override
+		protected void duoInterfaceTexts(int[] pixels, int width, int height, int rowHeight, final int[] verbIds) {
+			final LowerDisplay lower = _lowerDisplay;
+			if (lower == null || width <= 0 || rowHeight <= 0 || height < rowHeight)
+				return;
+			final java.util.ArrayList<android.graphics.Bitmap> rows = new java.util.ArrayList<>();
+			for (int i = 0; i < height / rowHeight; ++i)
+				rows.add(android.graphics.Bitmap.createBitmap(pixels, i * width * rowHeight, width, width, rowHeight, android.graphics.Bitmap.Config.ARGB_8888));
+			runOnUiThread(new Runnable() {
+				public void run() {
+					lower.setInterfaceTexts(rows, verbIds);
+				}
+			});
+		}
+
+		@Override
+		protected void duoInterfaceItems(int[] pixels, int width, int height, int cells, final boolean side) {
+			final LowerDisplay lower = _lowerDisplay;
+			if (lower == null || width <= 0 || height <= 0)
+				return;
+			final java.util.ArrayList<android.graphics.Bitmap> bitmaps = new java.util.ArrayList<>();
+			for (int i = 0; i < cells; ++i)
+				bitmaps.add(android.graphics.Bitmap.createBitmap(pixels, i * width * height, width, width, height, android.graphics.Bitmap.Config.ARGB_8888));
+			runOnUiThread(new Runnable() {
+				public void run() {
+					if (side)
+						lower.setInterfaceSideItems(bitmaps);
+					else
+						lower.setInterfaceItems(bitmaps);
+				}
+			});
+		}
+
+		@Override
+		protected void duoMenuHide() {
+			final LowerDisplay lower = _lowerDisplay;
+			if (lower == null)
+				return;
+			runOnUiThread(new Runnable() {
+				public void run() {
+					lower.hideMenu();
+				}
+			});
+		}
+
+		@Override
 		protected void showVirtualKeyboard(final boolean enable) {
 			runOnUiThread(new Runnable() {
 				public void run() {
@@ -890,6 +1160,7 @@ public class ScummVMActivity extends Activity {
 
 		@Override
 		protected void setCurrentGame(String target) {
+			_runningTarget = target;
 			Uri data = null;
 			if (target != null) {
 				data = Uri.fromParts("scummvm", target, null);
@@ -1128,6 +1399,16 @@ public class ScummVMActivity extends Activity {
 	private MyScummVM _scummvm;
 	private ScummVMEvents _events;
 	private Thread _scummvm_thread;
+	// ScummVM Duo: the lower screen of a dual-screen device
+	private LowerDisplay _lowerDisplay;
+
+	// ScummVM Duo: the game being played (null in ScummVM's launcher or when the
+	// activity is gone), so the library can warn before it starts another one
+	private static volatile String _runningTarget;
+
+	public static String runningTarget() {
+		return _runningTarget;
+	}
 
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
@@ -1222,20 +1503,14 @@ public class ScummVMActivity extends Activity {
 
 		// We should have a valid path to a configuration file here
 
-		// Start ScummVM
-		final Uri intentData = getIntent().getData();
-		String[] args;
-		if (intentData == null) {
-			args = new String[]{
-				"ScummVM"
-			};
-		} else {
-			args = new String[]{
-				"ScummVM",
-				intentData.getSchemeSpecificPart()
-			};
+		if (refuseUnknownTarget(getIntent(), true)) {
+			finish();
+			return;
 		}
-		_scummvm.setArgs(args);
+
+		// Start ScummVM
+		_scummvm.setArgs(argsFor(getIntent()));
+		updateAddingOverlay(getIntent());
 
 		Log.d(ScummVM.LOG_TAG, "Hover available: " + _hoverAvailable);
 		MouseHelper mouseHelper = null;
@@ -1277,6 +1552,23 @@ public class ScummVMActivity extends Activity {
 
 		_scummvm_thread = new Thread(null, _scummvm, "ScummVM", 8388608); // 8MB
 		_scummvm_thread.start();
+
+		_lowerDisplay = new LowerDisplay(this, _scummvm, new LowerDisplay.MainSurfaceSize() {
+			@Override
+			public int getMainWidth() { return _main_surface.getWidth(); }
+			@Override
+			public int getMainHeight() { return _main_surface.getHeight(); }
+		});
+		_lowerDisplay.start();
+	}
+
+	// ScummVM Duo: while the in-game menu is open on the lower display, the
+	// controller drives it (that window never has key focus)
+	@Override
+	public boolean dispatchKeyEvent(KeyEvent event) {
+		if (_lowerDisplay != null && _lowerDisplay.menuKey(event))
+			return true;
+		return super.dispatchKeyEvent(event);
 	}
 
 	@Override
@@ -1293,14 +1585,19 @@ public class ScummVMActivity extends Activity {
 		super.onNewIntent(intent);
 
 		Uri intentData = intent.getData();
+		final boolean hasArgs = intent.getStringArrayExtra(EXTRA_ARGS) != null;
 
 		// No specific game, we just continue
-		if (intentData == null) {
+		if (intentData == null && !hasArgs) {
 			return;
 		}
 
 		// Same game requested, we continue too
-		if (intentData.equals(getIntent().getData())) {
+		if (!hasArgs && intentData.equals(getIntent().getData())) {
+			return;
+		}
+
+		if (refuseUnknownTarget(intent, false)) {
 			return;
 		}
 
@@ -1334,11 +1631,8 @@ public class ScummVMActivity extends Activity {
 
 		_finishing = false;
 
-		String[] args = new String[]{
-			"ScummVM",
-			intentData.getSchemeSpecificPart()
-		};
-		_scummvm.setArgs(args);
+		_scummvm.setArgs(argsFor(intent));
+		updateAddingOverlay(intent);
 
 		_scummvm_thread = new Thread(_scummvm, "ScummVM");
 		_scummvm_thread.start();
@@ -1356,6 +1650,8 @@ public class ScummVMActivity extends Activity {
 
 		if (_scummvm != null)
 			_scummvm.setPause(false);
+		if (_lowerDisplay != null)
+			_lowerDisplay.start();
 		//_main_surface.showSystemMouseCursor(false);
 		//Log.d(ScummVM.LOG_TAG, "onResume - captureMouse(true)");
 		_main_surface.captureMouse(true);
@@ -1373,6 +1669,9 @@ public class ScummVMActivity extends Activity {
 
 		_pluginBroadcastReceiver.unregister(this);
 
+		// Before the pause, so that the ScummVM thread can let go of the lower surface
+		if (_lowerDisplay != null)
+			_lowerDisplay.stop();
 		if (_scummvm != null)
 			_scummvm.setPause(true);
 		//_main_surface.showSystemMouseCursor(true);
@@ -1394,6 +1693,7 @@ public class ScummVMActivity extends Activity {
 //		Log.d(ScummVM.LOG_TAG, "onDestroy");
 
 		super.onDestroy();
+		_runningTarget = null;
 
 		SAFFSTree.setIOBusyListener(null);
 

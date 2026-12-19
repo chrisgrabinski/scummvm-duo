@@ -1435,6 +1435,7 @@ public:
 protected:
 	void initScreens(int b, int h);
 	void updateSplitScreen();
+	bool lowerPanelSkipsScript(int script, int *lvarptr);
 	void updateSplitScreenElements();
 	void updateScreenSnapshot();
 	Common::String _lowerPanelSignature;
@@ -1449,19 +1450,39 @@ protected:
 	virtual void handleLowerScreenTouch(Common::Point p, int what);
 	OSystem::ScreenSnapshotMode _screenSnapshotMode = OSystem::kSnapshotOff;
 	virtual void addSplitScreenInventory(Common::Array<OSystem::SplitScreenElement> &elements) {}
-	// All the inventory items of the games with a slot inventory, see kSplitInventories
+	// All the inventory items of the games with a slot inventory, see dualscreen/games.cpp
 	const SplitInventory *splitInventory() const;
+	bool splitIconExists(int room, int obj);
+	bool splitObjectBusy(int obj) const;
+	Common::HashMap<int, int> _splitIcons; // The last icon found for each item
 	bool addSplitScreenItems(Common::Array<OSystem::SplitScreenElement> &elements);
 	void renderSplitScreenItems(const SplitInventory &inv);
 	void tapSplitScreenItem(int index, bool right);
 	virtual int splitSlotObject(int slot);
 	virtual void splitScrollTo(int obj, int index);
 	Common::Array<int> _splitItems;    // The items shown, in the order of the game's inventory
+	Common::Array<int> _splitSideVerbs; // The image verbs shown beside them (SplitInventory::sideVerb)
 	Common::String _splitItemsSignature;
 	Common::Array<byte> _splitEmptySlot; // The look of an empty slot, for games without an image for it
+	Common::Array<byte> _splitArrows[2];  // The look of the game's arrows that scroll its slots (up, down)
+	int _splitArrowW[2] = {0, 0}, _splitArrowH[2] = {0, 0};
+	int _splitArrowVerb[2] = {0, 0};      // Their verb ids
+	bool _splitArrowsFromGame = false;    // Else drawn by us, until the game shows its own
+	bool _splitArrowLit[2] = {false, false}; // Kept as the game shows it when it can scroll, not dimmed
+	void makeSplitArrows();
+	void captureSplitArrows(const SplitInventory &inv);
 
 	Common::Array<OSystem::SplitScreenElement> _splitScreenElements;
 	bool _splitScreenElementsSent = false;
+	// The lower screen drawn by the app in a style of its own (dualscreen/games.cpp: customInterface)
+	void updateLowerInterface(bool items);
+	Common::U32String lowerInterfaceText(int slot);
+	Common::String lowerInterfaceBytes(int slot);
+	void sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<int> &verbSlots);
+	void handleLowerInterfaceTap(int what, int id);
+	void clearLowerInterface(bool blank = false);
+	OSystem::LowerInterface _lowerInterface;
+	bool _lowerInterfaceSent = false;
 	Common::Rect _splitSentenceRect;
 	void initVirtScreen(VirtScreenNumber slot, int top, int width, int height, bool twobufs, bool scrollable);
 	void initBGBuffers(int height);

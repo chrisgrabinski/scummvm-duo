@@ -61,7 +61,10 @@ public class SplashActivity extends Activity {
 			// and they are automatically denied -- onRequestPermissionsResult() will be called without user's input
 			requestPermissions(MY_PERMISSIONS_STR_LIST, MY_PERMISSION_ALL);
 		} else {
-			Intent next = new Intent(this, ScummVMActivity.class);
+			// ScummVM Duo: without a game to start, the frontend's library opens
+			Intent next = getIntent().getData() == null
+				? new Intent(this, app.scummvmduo.frontend.LibraryActivity.class)
+				: new Intent(this, ScummVMActivity.class);
 			next.fillIn(getIntent(), Intent.FILL_IN_ACTION | Intent.FILL_IN_DATA);
 			startActivity(next);
 			finish();
@@ -94,7 +97,8 @@ public class SplashActivity extends Activity {
 					.show();
 			}
 		}
-		startActivity(new Intent(this, ScummVMActivity.class));
+		startActivity(new Intent(this, getIntent().getData() == null
+			? app.scummvmduo.frontend.LibraryActivity.class : ScummVMActivity.class).setData(getIntent().getData()));
 		finish();
 	}
 

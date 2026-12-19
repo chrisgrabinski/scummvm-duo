@@ -1,0 +1,55 @@
+{
+  "comment": "Day of the Tentacle: the Fate of Atlantis design with one colour theme per kid (Chris, 2026-12-18). characters: by actor number (VAR_EGO: 1 Bernard, 2 Laverne, 3 Hoagie; Hoagie checked by Chris on the Duo), each over the rest of this file. Colours updated by Chris 2026-12-19: pressed is halfway between tile-color and tile-color-active, one shadow for all states.",
+  "base": "atlantis",
+  "action-font-pixel": 4,
+  "talk-font-step": -1,
+  "surface": "#000000",
+  "section-border-color": "#000000",
+  "tile-border-width": 0,
+  "tile-border-light": "transparent",
+  "tile-border-shadow": "transparent",
+  "inventory": {
+    "comment": "4 item columns; the faces of the other two kids in two tiles next to the arrows. They are image verbs 103-105 (not items), which the engine reports after the items as -103..-105; a tap clicks the verb.",
+    "columns": 4,
+    "side": {
+      "slots": 2,
+      "objects": [
+        -103,
+        -104,
+        -105
+      ]
+    }
+  },
+  "characters": {
+    "1": {
+      "comment": "Bernard",
+      "action-color": "#00478f",
+      "tile-bg": "#13000f",
+      "tile-color": "#00478f",
+      "tile-color-active": "#ff8b27",
+      "tile-shadow-color": "#470047"
+    },
+    "3": {
+      "comment": "Hoagie",
+      "action-color": "#006700",
+      "tile-bg": "#13000f",
+      "tile-color": "#006700",
+      "tile-color-active": "#ff1300",
+      "tile-shadow-color": "#470047"
+    },
+    "2": {
+      "comment": "Laverne",
+      "action-color": "#006f7f",
+      "tile-bg": "#13000f",
+      "tile-color": "#006f7f",
+      "tile-color-active": "#ffff00",
+      "tile-shadow-color": "#5f0063"
+    }
+  },
+  "verbs": {
+    "hide": [
+      11
+    ],
+    "font-scale": 1.4
+  }
+}

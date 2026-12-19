@@ -143,6 +143,28 @@ public:
 protected:
 	void renderCursor();
 
+	/** Draws the game screen (both areas when split) with the current target size. */
+	void drawGameScreenLayer();
+	/**
+	 * ScummVM Duo: draws the split or stacked layout, if one is in use (false
+	 * otherwise). This and the other dual-screen members are defined in
+	 * backends/graphics/dualscreen/opengl-dualscreen.cpp.
+	 */
+	bool drawDualScreenLayer();
+	/** ScummVM Duo: uploads the snapshot and lower screen textures in use. */
+	void updateDualScreenTextures();
+
+public:
+	/**
+	 * ScummVM Duo: draws the part of the game screen laid out below the
+	 * window (see WindowedGraphicsManager::setLowerDisplaySize()) into the
+	 * current surface, of width x height pixels. Returns false when nothing is
+	 * laid out there; the lower display is then cleared.
+	 */
+	bool renderLowerDisplay(int width, int height);
+
+protected:
+
 	/**
 	 * Whether a GLES or GLES2 context is active.
 	 */

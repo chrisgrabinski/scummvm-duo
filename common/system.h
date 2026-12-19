@@ -655,9 +655,30 @@ public:
 	};
 
 	/**
-	 * A piece of interface text (a sentence line, verb or inventory entry)
-	 * located at \c src in the game screen. \c group is 0 for the sentence
-	 * line, 1 for verbs, 2 for inventory items and 3 for inventory scroll arrows.
+	 * What a split screen element is, so the backend can lay it out (see
+	 * SplitScreenElement::group).
+	 */
+	enum SplitScreenRole {
+		// Texts at their place in the game screen, laid out in rows and columns
+		kSplitSentence = 0,        ///< The sentence line
+		kSplitVerb = 1,            ///< A verb
+		kSplitInventoryItem = 2,   ///< An inventory entry (a name)
+		kSplitInventoryArrow = 3,  ///< An inventory scroll arrow
+		// The panels of games with a verb box and an inventory box, kept as drawn
+		kSplitVerbBox = 4,         ///< The verb box
+		kSplitInventoryBox = 5,    ///< The inventory box
+		kSplitVerbText = 6,        ///< A verb's text inside the verb box
+		kSplitInventorySlot = 7,   ///< A slot of the inventory box
+		// Drawn from the image set with setLowerScreenImage()
+		kSplitItemImage = 8,       ///< An inventory item, shown in a grid
+		kSplitEmptySlotImage = 9,  ///< How an empty slot of that grid looks
+		kSplitScrollUpImage = 10,  ///< The arrow that scrolls that grid up
+		kSplitScrollDownImage = 11 ///< The arrow that scrolls that grid down
+	};
+
+	/**
+	 * A piece of the game's interface located at \c src in the game screen;
+	 * \c group is its SplitScreenRole.
 	 */
 	struct SplitScreenElement {
 		Common::Rect src;
@@ -701,6 +722,75 @@ public:
 	 * move the pointer.
 	 */
 	virtual void setLowerScreenImage(const Graphics::Surface *image) {}
+
+	/** A verb of a LowerInterface. */
+	struct LowerInterfaceVerb {
+		int id = 0;               ///< The game's verb number, sent back when it is tapped
+		Common::U32String name;   ///< The game's own text for it
+		bool active = false;      ///< The verb the sentence line starts with
+
+		bool operator==(const LowerInterfaceVerb &other) const {
+			return id == other.id && active == other.active && name == other.name;
+		}
+		bool operator!=(const LowerInterfaceVerb &other) const { return !(*this == other); }
+	};
+
+	/**
+	 * ScummVM Duo: what a game's interface offers, for a backend that draws it in a style
+	 * of its own on the lower screen (one made for that game) in place of the game's
+	 * pixels. Taps come back as EVENT_LOWER_SCREEN_TOUCH events with customType
+	 * kLowerInterfaceTapVerb or kLowerInterfaceTapItem (+1 for the right button) and the
+	 * verb number or the item's index in mouse.x.
+	 */
+	struct LowerInterface {
+		enum Mode {
+			kModeNone,  ///< Nothing of its own: the backend shows the lower screen as before
+			kModeBlank, ///< The game shows no interface (cutscenes, the map): the lower screen stays black
+			kModePlay,  ///< The sentence line, the verbs and the items below
+			kModeTalk   ///< A conversation: verbs are the answer lines, top to bottom, then the game's scroll arrows (empty names, up first)
+		};
+		Mode mode = kModeNone;
+		Common::String game;      ///< The game id, which picks the style
+		Common::U32String sentence;
+		Common::Array<LowerInterfaceVerb> verbs; ///< In the game's order: by rows, then columns
+		int items = 0;            ///< Items, drawn in the image set with setLowerInterfaceItems()
+		int character = 0;        ///< The actor played (VAR_EGO), for styles per character (Day of the Tentacle)
+		Common::Array<int> itemObjects; ///< The items' object numbers, so a style can place some apart (the kids' faces)
+
+		bool operator==(const LowerInterface &other) const {
+			return mode == other.mode && items == other.items && character == other.character && game == other.game &&
+			       sentence == other.sentence && verbs == other.verbs && itemObjects == other.itemObjects;
+		}
+		bool operator!=(const LowerInterface &other) const { return !(*this == other); }
+	};
+
+	enum {
+		kLowerInterfaceTapVerb = 16,
+		kLowerInterfaceTapItem = 18
+	};
+
+	/** Sets the lower screen's interface, see LowerInterface. */
+	virtual void setLowerInterface(const LowerInterface &lowerInterface) {}
+
+	/**
+	 * The pictures of the items of a LowerInterface, in the overlay format: one cell every
+	 * \c pitch pixels, the empty slot first and then the items; \c cell is the part of a
+	 * cell that is drawn.
+	 */
+	virtual void setLowerInterfaceItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) {}
+
+	/**
+	 * Like setLowerInterfaceItems(), for the image verbs shown with the items
+	 * (LowerInterface::itemObjects -n), in their own size.
+	 */
+	virtual void setLowerInterfaceSideItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) {}
+
+	/**
+	 * The sentence and the verbs in the game's own font, after setLowerInterface(): a CLUT8
+	 * image, one row of rowHeight pixels per text (row 0 the sentence, row i + 1 verb
+	 * verbIds[i]), starting at the left; pixel 0 is empty, 1 the text, others the font's shadow.
+	 */
+	virtual void setLowerInterfaceTexts(const Graphics::Surface *image, int rowHeight, const Common::Array<int> &verbIds) {}
 
 	/**
 	 * Determine whether the backend supports the specified feature.

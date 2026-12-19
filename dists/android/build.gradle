@@ -1,5 +1,18 @@
+// ScummVM Duo: the frontend is Kotlin and Jetpack Compose. The Kotlin built into the
+// Android Gradle plugin is raised to the version of the Compose compiler plugin.
+buildscript {
+	repositories {
+		google()
+		mavenCentral()
+	}
+	dependencies {
+		classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0"
+	}
+}
+
 plugins {
 	id('com.android.application') version '9.3.2'
+	id('org.jetbrains.kotlin.plugin.compose') version '2.5.0'
 }
 
 // Load our source dependent properties
@@ -21,12 +34,13 @@ android {
         version = release(37)
     }
     ndkVersion = "23.2.8568313"
-    enableKotlin = false
+    enableKotlin = true
 
     defaultConfig {
         applicationId "app.scummvmduo"
 
-        minSdkVersion 16
+        // ScummVM Duo: Android 11, the handhelds it is for run 13 or later
+        minSdkVersion 30
 
         // Includes the default ProGuard rules files that are packaged with
         // the Android Gradle plugin. To learn more, go to the section about
@@ -34,6 +48,13 @@ android {
         proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), srcProperties['srcdir'] + '/dists/android/proguard-rules.pro'
 
         versionName "0.1.0"
+
+        // ScummVM Duo: the NeoAssets developer application for the library's covers,
+        // from the environment of the build (GitHub secrets), never from the repository
+        buildConfigField "String", "NEOASSETS_CLIENT_ID", "\"${System.getenv('NEOASSETS_CLIENT_ID') ?: ''}\""
+        // The engines this build has (comma-separated ids from configure); empty means all
+        buildConfigField "String", "ENGINES", "\"${System.getenv('SCUMMVMDUO_ENGINES') ?: ''}\""
+        buildConfigField "String", "NEOASSETS_CLIENT_SECRET", "\"${System.getenv('NEOASSETS_CLIENT_SECRET') ?: ''}\""
         versionCode 100
         // ScummVM Duo: own version, independent of ScummVM's scheme below.
         // versionCode = major * 10000 + minor * 100 + patch. Based on ScummVM 2026.4.0.
@@ -118,6 +139,7 @@ android {
                 assets.srcDirs 'mainAssets/src/main/assets/'
             }
             java.srcDirs srcProperties['srcdir'] + '/backends/platform/android/'
+            kotlin.srcDirs srcProperties['srcdir'] + '/backends/platform/android/'
             jniLibs.srcDirs 'lib/'
             res.srcDirs srcProperties['srcdir'] + '/dists/android/res/'
             manifest.srcFile srcProperties['srcdir'] + '/dists/android/AndroidManifest.xml'
@@ -125,6 +147,18 @@ android {
     }
     lint {
         abortOnError = false
+    }
+    // ScummVM Duo: native libraries compressed in the APK, which is then about half
+    // the size; Android unpacks them once at install
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
     }
 
     if (project.hasProperty('splitAssets')) {
@@ -134,4 +168,11 @@ android {
 
 dependencies {
     implementation "androidx.annotation:annotation:1.10.0"
+
+    // ScummVM Duo: the frontend
+    implementation platform("androidx.compose:compose-bom:2026.09.00") // 1.12: 1.13 needs compileSdk 37.1
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.foundation:foundation"
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.activity:activity-compose:1.13.0"
 }

@@ -39,6 +39,7 @@
 #include "backends/platform/android/android.h"
 #include "backends/platform/android/jni-android.h"
 #include "backends/graphics/android/android-graphics.h"
+#include "backends/graphics/android/lower-display.h"
 #include "backends/graphics/opengl/pipelines/pipeline.h"
 #include "backends/graphics/opengl/texture.h"
 
@@ -119,6 +120,9 @@ void AndroidGraphicsManager::deinitSurface() {
 		_touchcontrols->destroy();
 	}
 
+	AndroidLowerDisplay::release();
+	setLowerDisplaySize(0, 0);
+
 	notifyContextDestroy();
 
 	JNI::deinitSurface();
@@ -153,6 +157,13 @@ void AndroidGraphicsManager::updateScreen() {
 
 	// Sets _forceRedraw if needed
 	dynamic_cast<OSystem_Android *>(g_system)->getTouchControls().beforeDraw();
+
+	// ScummVM Duo: pick up a lower display that appeared or went away
+	int lowerWidth, lowerHeight;
+	if (AndroidLowerDisplay::update(lowerWidth, lowerHeight)) {
+		setLowerDisplaySize(lowerWidth, lowerHeight);
+		_forceRedraw = true;
+	}
 
 	OpenGLGraphicsManager::updateScreen();
 }
@@ -196,6 +207,11 @@ void AndroidGraphicsManager::showOverlay(bool inGUI) {
 	}
 
 	OpenGL::OpenGLGraphicsManager::showOverlay(inGUI);
+
+	// The split is off in the GUI: draw the game behind it in the normal way,
+	// not stretched over the areas of the split (which can reach below the window)
+	if (_splitScreenActive)
+		recalculateDisplayAreas();
 }
 
 void AndroidGraphicsManager::hideOverlay() {
@@ -209,6 +225,12 @@ void AndroidGraphicsManager::hideOverlay() {
 	}
 
 	OpenGL::OpenGLGraphicsManager::hideOverlay();
+
+	// The game areas may have been recalculated without the split while the
+	// overlay was shown (the split is off in the GUI): taps would else stay
+	// limited to the upper area
+	if (_splitScreenActive)
+		recalculateDisplayAreas();
 }
 
 bool AndroidGraphicsManager::hasFeature(OSystem::Feature f) const {
@@ -291,6 +313,12 @@ void AndroidGraphicsManager::refreshScreen() {
 	dynamic_cast<OSystem_Android *>(g_system)->getTouchControls().draw();
 
 	JNI::swapBuffers();
+
+	// ScummVM Duo: then the lower display, with the same GL context
+	if (hasLowerDisplay() && AndroidLowerDisplay::beginFrame()) {
+		renderLowerDisplay(_lowerDisplayWidth, _lowerDisplayHeight);
+		AndroidLowerDisplay::endFrame();
+	}
 }
 
 void AndroidGraphicsManager::applyTouchSettings() const {
@@ -342,43 +370,6 @@ void AndroidGraphicsManager::touchControlDraw(uint8 alpha, int16 x, int16 y, int
 void AndroidGraphicsManager::touchControlNotifyChanged() {
 	// Make sure we redraw the screen
 	_forceRedraw = true;
-}
-
-int AndroidGraphicsManager::filterLowerScreenEvent(Common::Event &event) {
-	// Taps on the cells of the split screen layout drawn from the lower screen image go there too
-	Common::Point inImage;
-	const bool inPanel = !isInLowerScreen(event.mouse.y) && isSplitScreenInGame() && _splitScreenPanel &&
-	                     _splitLayout.windowToLowerImage(event.mouse.x, event.mouse.y, inImage);
-	if (!inPanel && !isInLowerScreen(event.mouse.y))
-		return 0;
-
-	// customType tells the engine what happened: 0 left press, 1 right press, 2 left release, 3 right release
-	switch (event.type) {
-	case Common::EVENT_LBUTTONDOWN:
-		event.customType = 0;
-		break;
-	case Common::EVENT_RBUTTONDOWN:
-		event.customType = 1;
-		break;
-	case Common::EVENT_LBUTTONUP:
-		event.customType = 2;
-		break;
-	case Common::EVENT_RBUTTONUP:
-		event.customType = 3;
-		break;
-	case Common::EVENT_MOUSEMOVE:
-		// The pointer is shown there, and the engine hears of it, for things that react to hovering
-		setMousePosition(event.mouse.x, event.mouse.y);
-		event.customType = 4;
-		break;
-	default:
-		setMousePosition(event.mouse.x, event.mouse.y);
-		return 2;
-	}
-
-	event.type = Common::EVENT_LOWER_SCREEN_TOUCH;
-	event.mouse = inPanel ? inImage : windowToLowerScreen(event.mouse.x, event.mouse.y);
-	return 1;
 }
 
 bool AndroidGraphicsManager::notifyMousePosition(Common::Point &mouse) {

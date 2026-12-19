@@ -102,6 +102,12 @@ public:
 	void setScissorBox(GLint x, GLint y, GLsizei w, GLsizei h);
 
 	/**
+	 * ScummVM Duo: replaces the viewport set by setSize() and keeps the
+	 * projection, so that only a part of what is drawn lands in the window.
+	 */
+	void setViewport(GLint x, GLint y, GLsizei w, GLsizei h);
+
+	/**
 	 * Obtain projection matrix of the framebuffer.
 	 */
 	const Math::Matrix4 &getProjectionMatrix() const { return _projectionMatrix; }

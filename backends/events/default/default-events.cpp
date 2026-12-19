@@ -27,6 +27,9 @@
 #include "common/config-manager.h"
 #include "common/translation.h"
 #include "backends/events/default/default-events.h"
+#ifdef __ANDROID__
+#include "backends/platform/android/duo-menu.h"
+#endif
 #include "backends/keymapper/action.h"
 #include "backends/keymapper/keymapper.h"
 #include "backends/keymapper/virtual-mouse.h"
@@ -159,6 +162,11 @@ bool DefaultEventManager::pollEvent(Common::Event &event) {
 		break;
 
 	case Common::EVENT_MAINMENU:
+#ifdef __ANDROID__
+		// ScummVM Duo: the in-game menu on the lower screen, when there is one
+		if (DuoMenu::open())
+			break;
+#endif
 		if (g_engine && !g_engine->isPaused())
 			g_engine->openMainMenuDialog();
 
