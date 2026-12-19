@@ -4,6 +4,7 @@
   "surface": "#000000",
   "section-border-color": "#000000",
   "action-color": "#7f287f",
+  "action-font-pixel": 4,
   "tile-border-width": 0,
   "tile-bg": "#170017",
   "tile-border-light": "transparent",

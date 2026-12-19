@@ -96,6 +96,8 @@ class LowerInterfaceStyle(json: JSONObject) {
 	val gameFontScale = json.getJSONObject("verbs").optDouble("font-scale", 1.0).toFloat()
 	/** "game": the sentence line in the game's own font. */
 	val actionGameFont = json.optString("action-font") == "game"
+	/** The sentence in the game's font at this whole multiple of its pixels (0: from action-font-size). */
+	val actionFontPixel = json.optInt("action-font-pixel", 0)
 	val verbWeight = json.getJSONObject("verbs").getDouble("weight").toFloat()
 	/** Verb numbers the design leaves out (Walk to, which the game keeps but never draws). */
 	val hiddenVerbs: Set<Int> = json.getJSONObject("verbs").optJSONArray("hide")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet()
@@ -358,14 +360,14 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	 * pixels allow, and no wider than the room. The font's own shadow, else a hard [shadow]
 	 * 2 px down and right, as with Roboto.
 	 */
-	private fun drawFontText(canvas: Canvas, t: FontText, r: RectF, padding: Float, size: Float, color: Int, shadow: Int) {
+	private fun drawFontText(canvas: Canvas, t: FontText, r: RectF, padding: Float, size: Float, color: Int, shadow: Int, pixel: Int = 0) {
 		// On one line, centred, smaller pixels if it must (verbs, the sentence)
 		val lineH = t.words.maxOf { it.height }
 		val textW = t.words.sumOf { it.width } + (t.words.size - 1) * spaceWidth()
 		val roomW = r.width() - 2 * padding
 		val roomH = r.height() - 2 * padding
-		var k = fontScale(size).toFloat()
-		k = min(k, max(1f, floor(min(roomW / textW, roomH / lineH))))
+		var k = if (pixel > 0) pixel.toFloat() else fontScale(size).toFloat()
+		k = if (pixel > 0) min(k, max(1f, floor(roomW / textW))) else min(k, max(1f, floor(min(roomW / textW, roomH / lineH))))
 		drawWords(canvas, t, listOf(t.words), r.centerX() - textW * k / 2, r.centerY() - lineH * k / 2, k, color, shadow)
 	}
 
@@ -482,7 +484,9 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 
 		// The sentence line: as high as its text, then the verbs (40fr) and the items (60fr)
 		text.textSize = u(s.actionFontSize)
-		val lineHeight = text.fontSpacing
+		var lineHeight = text.fontSpacing
+		if (s.actionGameFont && s.actionFontPixel > 0 && fontHeight > 0)
+			lineHeight = max(lineHeight, (s.actionFontPixel * fontHeight).toFloat())
 		actionRect.set(0f, 0f, w, lineHeight + 2 * u(s.sectionBorderWidth))
 		val gap = u(s.spaceSm)
 		val rest = h - actionRect.bottom - 2 * gap
@@ -710,7 +714,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		text.color = s.actionColor
 		val sentenceFont = sentenceText
 		if (s.actionGameFont && sentenceFont != null && st.sentence.isNotEmpty())
-			drawFontText(canvas, sentenceFont, actionRect, u(s.sectionBorderWidth), u(s.actionFontSize) * 0.8f * s.gameFontScale, s.actionColor, s.tileShadow)
+			drawFontText(canvas, sentenceFont, actionRect, u(s.sectionBorderWidth), u(s.actionFontSize) * 0.8f * s.gameFontScale, s.actionColor, s.tileShadow, s.actionFontPixel)
 		else
 			drawFitted(canvas, st.sentence.replace('\n', ' '), actionRect, u(s.sectionBorderWidth), s.tileShadow)
 
