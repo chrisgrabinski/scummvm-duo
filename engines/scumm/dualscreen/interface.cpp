@@ -1063,18 +1063,6 @@ void ScummEngine::updateLowerInterface(bool items) {
 		return;
 	_lowerInterface = next;
 	_lowerInterfaceSent = true;
-	// TEMPORARY (conversation texts): the raw verb texts in the verb screen, in the log
-	for (int i = 1; i < _numVerbs; i++) {
-		const VerbSlot &v = _verbs[i];
-		if (!v.verbid || v.saveid || !v.curmode || v.curRect.top < vs.topline)
-			continue;
-		const byte *msg = getResourceAddress(rtVerb, i);
-		Common::String hex;
-		for (int k = 0; msg && k < 48 && msg[k]; k++)
-			hex += Common::String::format("%02x ", msg[k]);
-		warning("duo verb %d id %d type %d mode %d rect %d,%d-%d,%d raw [%s]", i, v.verbid, v.type, v.curmode,
-			v.curRect.left, v.curRect.top, v.curRect.right, v.curRect.bottom, hex.c_str());
-	}
 	g_system->setLowerInterface(next);
 	if (next.mode == OSystem::LowerInterface::kModePlay || next.mode == OSystem::LowerInterface::kModeTalk)
 		sendLowerInterfaceTexts(sentenceSlot, verbSlots);
@@ -1126,6 +1114,14 @@ Common::String ScummEngine::lowerInterfaceBytes(int slot) {
 Common::U32String ScummEngine::lowerInterfaceText(int slot) {
 	const Common::String bytes = lowerInterfaceBytes(slot);
 	Common::String text;
+	{
+		// TEMPORARY (conversation texts): the raw bytes first, for files/duo-interface.txt
+		const byte *msg = getResourceAddress(rtVerb, slot);
+		text = "RAW[";
+		for (int k = 0; msg && k < 40 && msg[k]; k++)
+			text += Common::String::format("%02x.", msg[k]);
+		text += "] ";
+	}
 	for (uint i = 0; i < bytes.size(); i++) {
 		// Day of the Tentacle's verb font draws "oo" and "ll" as one glyph each, to fit the plates
 		if (_game.id == GID_TENTACLE && (byte)bytes[i] == 0xB0)
