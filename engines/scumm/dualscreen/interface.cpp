@@ -1026,8 +1026,37 @@ void ScummEngine::updateLowerInterface(bool items) {
 			verbSlots.push_back(verbs[i].slot);
 		}
 	} else {
-		next.mode = OSystem::LowerInterface::kModeNone; // A conversation
-		next.game.clear();
+		// A conversation: the answer lines top to bottom, then the game's scroll arrows (image
+		// verbs in the verb screen, not the side verbs), up first, with empty names
+		next.mode = OSystem::LowerInterface::kModeTalk;
+		Common::sort(verbs.begin(), verbs.end(), [](const Placed &a, const Placed &b) {
+			if (ABS(a.rect.top - b.rect.top) > 3)
+				return a.rect.top < b.rect.top;
+			return a.rect.left < b.rect.left;
+		});
+		Common::Array<Placed> arrows;
+		const SplitInventory *inv = splitInventory();
+		for (int i = 1; i < _numVerbs; i++) {
+			const VerbSlot &v = _verbs[i];
+			if (!v.verbid || v.saveid || v.curmode != 1 || v.type != kImageVerbType || v.curRect.top < vs.topline)
+				continue;
+			if (inv && v.verbid >= inv->sideVerb && v.verbid < inv->sideVerb + inv->numSideVerbs)
+				continue;
+			Placed placed;
+			placed.rect = v.curRect;
+			placed.verb.id = v.verbid;
+			placed.slot = 0;
+			arrows.push_back(placed);
+		}
+		Common::sort(arrows.begin(), arrows.end(), [](const Placed &a, const Placed &b) {
+			return a.rect.top < b.rect.top;
+		});
+		for (uint i = 0; i < verbs.size(); i++) {
+			next.verbs.push_back(verbs[i].verb);
+			verbSlots.push_back(verbs[i].slot);
+		}
+		for (uint i = 0; i < arrows.size() && i < 2; i++)
+			next.verbs.push_back(arrows[i].verb);
 	}
 
 	if (_lowerInterfaceSent && next == _lowerInterface)
@@ -1035,7 +1064,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 	_lowerInterface = next;
 	_lowerInterfaceSent = true;
 	g_system->setLowerInterface(next);
-	if (next.mode == OSystem::LowerInterface::kModePlay)
+	if (next.mode == OSystem::LowerInterface::kModePlay || next.mode == OSystem::LowerInterface::kModeTalk)
 		sendLowerInterfaceTexts(sentenceSlot, verbSlots);
 }
 
@@ -1062,7 +1091,9 @@ Common::String ScummEngine::lowerInterfaceBytes(int slot) {
 	buf[sizeof(buf) - 1] = 0;
 	Common::String text;
 	for (const byte *b = buf; *b; b++) {
-		if (*b != '@')
+		if (*b < ' ')
+			text += ' '; // A line break in a long answer
+		else if (*b != '@')
 			text += (char)*b;
 	}
 	text.trim();

@@ -746,7 +746,8 @@ public:
 		enum Mode {
 			kModeNone,  ///< Nothing of its own: the backend shows the lower screen as before
 			kModeBlank, ///< The game shows no interface (cutscenes, the map): the lower screen stays black
-			kModePlay   ///< The sentence line, the verbs and the items below
+			kModePlay,  ///< The sentence line, the verbs and the items below
+			kModeTalk   ///< A conversation: verbs are the answer lines, top to bottom, then the game's scroll arrows (empty names, up first)
 		};
 		Mode mode = kModeNone;
 		Common::String game;      ///< The game id, which picks the style

@@ -40,7 +40,7 @@ class LowerInterfaceState(
 ) {
 	/** The same, without the verbs [hidden] names. */
 	fun withoutVerbs(hidden: Set<Int>): LowerInterfaceState {
-		if (hidden.isEmpty() || verbIds.none { it in hidden })
+		if (mode != MODE_PLAY || hidden.isEmpty() || verbIds.none { it in hidden })
 			return this
 		val keep = verbIds.indices.filter { verbIds[it] !in hidden }
 		return LowerInterfaceState(mode, game, sentence, keep.map { verbIds[it] }.toIntArray(),
@@ -52,6 +52,8 @@ class LowerInterfaceState(
 		const val MODE_NONE = 0
 		const val MODE_BLANK = 1
 		const val MODE_PLAY = 2
+		/** A conversation: the verbs are the answer lines, then the game's arrows (empty names). */
+		const val MODE_TALK = 3
 	}
 }
 
@@ -245,7 +247,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	}
 
 	fun setState(next: LowerInterfaceState?) {
-		if (next != null && next.mode == LowerInterfaceState.MODE_PLAY)
+		if (next != null && (next.mode == LowerInterfaceState.MODE_PLAY || next.mode == LowerInterfaceState.MODE_TALK))
 			dump(next)
 		val key = next?.let { "${it.game}#${it.character}" }
 		if (next != null && next.game.isNotEmpty() && key != styleGame) {
@@ -256,6 +258,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		// Blank needs no style: the lower screen is black there (cutscenes, the map)
 		visibility = when {
 			next == null || next.mode == LowerInterfaceState.MODE_NONE -> GONE
+			// A conversation without a style of its own: the lower screen as before
 			next.mode == LowerInterfaceState.MODE_BLANK -> if (style != null) VISIBLE else GONE
 			style != null -> VISIBLE
 			else -> GONE
@@ -445,7 +448,108 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			for (k in 0 until s.sideSlots)
 				sideRects.add(RectF(sx, iy + k * (sh + gap), sx + tileW, iy + k * (sh + gap) + sh))
 		}
+		// A conversation: one section under the sentence line, a column of answer tiles as high
+		// as a verb tile, and the arrows at the right
+		talkSection.set(0f, verbSection.top, w, h)
+		val ty = talkSection.top + inset
+		val th = talkSection.height() - 2 * inset
+		val tArrowH = (th - gap) / 2
+		talkArrowRects[0].set(talkSection.right - inset - arrowW, ty, talkSection.right - inset, ty + tArrowH)
+		talkArrowRects[1].set(talkSection.right - inset - arrowW, ty + tArrowH + gap, talkSection.right - inset, ty + th)
+		talkListRect.set(talkSection.left + inset, ty, talkArrowRects[0].left - gap, ty + th)
+		talkTileH = (vh - 2 * gap) / 3 // A verb tile of the 3-row grid
+		talkLines = st.verbNames.indices.filter { st.verbNames[it].isNotEmpty() }
+		talkGameArrows = st.verbNames.indices.filter { st.verbNames[it].isEmpty() }
+
 		scroll = scroll.coerceIn(0f, maxScroll())
+	}
+
+	// A conversation's layout
+	private val talkSection = RectF()
+	private val talkListRect = RectF()
+	private val talkArrowRects = arrayOf(RectF(), RectF())
+	private var talkTileH = 0f
+	/** The answer lines and the game's own arrows (indexes into the state's verbs). */
+	private var talkLines: List<Int> = emptyList()
+	private var talkGameArrows: List<Int> = emptyList()
+
+	private val talking get() = state?.mode == LowerInterfaceState.MODE_TALK
+
+	private fun talkMaxScroll(): Float {
+		val gap = u(style?.spaceSm ?: return 0f)
+		val content = talkLines.size * talkTileH + max(0, talkLines.size - 1) * gap
+		return max(0f, content - talkListRect.height())
+	}
+
+	private fun talkRect(index: Int, out: RectF): RectF {
+		val gap = u(style!!.spaceSm)
+		val y = talkListRect.top + index * (talkTileH + gap) - scroll
+		return out.apply { set(talkListRect.left, y, talkListRect.right, y + talkTileH) }
+	}
+
+	/** Can arrow [a] (0 up, 1 down) scroll: the list here, else the game's own arrow. */
+	private fun talkCanScroll(a: Int): Boolean {
+		val local = if (a == 0) scroll > 0.5f else scroll < talkMaxScroll() - 0.5f
+		return local || talkGameArrows.getOrNull(a) != null
+	}
+
+	private fun drawTalk(canvas: Canvas, s: LowerInterfaceStyle, st: LowerInterfaceState) {
+		section(canvas, talkSection, s)
+		canvas.save()
+		canvas.clipRect(talkListRect)
+		val r = RectF()
+		val gap = u(s.spaceSm)
+		val rows = max(talkLines.size, ceil((talkListRect.height() + gap) / (talkTileH + gap)).toInt())
+		for (i in 0 until rows) {
+			talkRect(i, r)
+			if (r.bottom < talkListRect.top || r.top > talkListRect.bottom)
+				continue
+			tile(canvas, r, s)
+			val v = talkLines.getOrNull(i) ?: continue
+			val (color, shadow) = if (pressedVerb == v) s.tileColorPressed to s.tileShadowPressed else s.tileColor to s.tileShadow
+			text.textSize = u(s.fontSize)
+			text.color = color
+			val font = if (s.verbGameFont) verbTexts[st.verbIds[v]] else null
+			if (font != null)
+				drawFontText(canvas, font, r, u(s.spaceMd) + u(s.tileBorderWidth), u(s.fontSize) * 0.8f * s.gameFontScale, color, shadow)
+			else
+				drawFitted(canvas, st.verbNames[v], r, u(s.spaceMd) + u(s.tileBorderWidth), shadow)
+		}
+		canvas.restore()
+		for (a in 0..1)
+			drawArrowTile(canvas, s, talkArrowRects[a], a, talkCanScroll(a))
+	}
+
+	/** An arrow tile: [a] 0 up, 1 down; dimmed when it can't scroll. */
+	private fun drawArrowTile(canvas: Canvas, s: LowerInterfaceStyle, rect: RectF, a: Int, canScroll: Boolean) {
+		tile(canvas, rect, s)
+		val alpha = if (canScroll) 255 else 90
+		val shadow = if (pressedArrow == a) s.tileShadowPressed else s.tileShadow
+		if (Color.alpha(shadow) > 0) {
+			arrowPaint.color = shadow
+			arrowPaint.alpha = Color.alpha(shadow) * alpha / 255
+			canvas.save()
+			canvas.translate(u(2f), u(2f))
+			drawArrow(canvas, rect, u(s.iconSize), a == 1)
+			canvas.restore()
+		}
+		arrowPaint.color = if (pressedArrow == a) s.tileColorPressed else s.tileColor
+		arrowPaint.alpha = alpha
+		drawArrow(canvas, rect, u(s.iconSize), a == 1)
+	}
+
+	/** Arrow [a] in a conversation: a row of the list here, else the game's own arrow. */
+	private fun talkArrow(a: Int) {
+		val local = if (a == 0) scroll > 0.5f else scroll < talkMaxScroll() - 0.5f
+		val st = state ?: return
+		if (local) {
+			val gap = u(style!!.spaceSm)
+			val target = (floor(scroll / (talkTileH + gap) + 0.5f) + (if (a == 0) -1 else 1)) * (talkTileH + gap)
+			scroll = target.coerceIn(0f, talkMaxScroll())
+			invalidate()
+		} else {
+			talkGameArrows.getOrNull(a)?.let { send(TAP_VERB, st.verbIds[it]) }
+		}
 	}
 
 	/** Rows of tiles: the items', and empty ones to fill the box. */
@@ -458,6 +562,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	}
 
 	private fun maxScroll(): Float {
+		if (talking)
+			return talkMaxScroll()
 		val s = style ?: return 0f
 		val gap = u(s.spaceSm)
 		val itemRows = ceil(gridItems.size / columns.toFloat()).toInt()
@@ -478,7 +584,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		val s = style ?: return
 		canvas.drawColor(s.surface)
 		val st = state ?: return
-		if (st.mode != LowerInterfaceState.MODE_PLAY)
+		if (st.mode != LowerInterfaceState.MODE_PLAY && st.mode != LowerInterfaceState.MODE_TALK)
 			return
 
 		// The sentence line
@@ -493,6 +599,10 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		// No verbs: only the sentence line (Monkey Island 2's coffin boat: "Row to")
 		if (st.verbIds.isEmpty())
 			return
+		if (st.mode == LowerInterfaceState.MODE_TALK) {
+			drawTalk(canvas, s, st)
+			return
+		}
 
 		section(canvas, verbSection, s)
 		section(canvas, inventorySection, s)
@@ -675,10 +785,62 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		invalidate()
 	}
 
+	/** Touches in a conversation: a tap on a line answers, a drag scrolls, the arrows scroll. */
+	private fun talkTouch(e: MotionEvent): Boolean {
+		val st = state ?: return true
+		val slop = 12 * resources.displayMetrics.density
+		when (e.actionMasked) {
+			MotionEvent.ACTION_DOWN -> {
+				cancelTouch()
+				downX = e.x
+				downY = e.y
+				downScroll = scroll
+				pressedArrow = talkArrowRects.indexOfFirst { it.contains(e.x, e.y) }
+				if (talkListRect.contains(e.x, e.y)) {
+					val r = RectF()
+					pressedVerb = talkLines.indices.firstOrNull { talkRect(it, r).contains(e.x, e.y) }?.let { talkLines[it] } ?: -1
+				}
+				invalidate()
+			}
+			MotionEvent.ACTION_MOVE -> {
+				if (!dragging && talkListRect.contains(downX, downY) && abs(e.y - downY) > slop) {
+					dragging = true
+					pressedVerb = -1
+				}
+				if (dragging) {
+					scroll = (downScroll - (e.y - downY)).coerceIn(0f, talkMaxScroll())
+					invalidate()
+				} else if (abs(e.x - downX) > slop || abs(e.y - downY) > slop) {
+					pressedVerb = -1
+					pressedArrow = -1
+					invalidate()
+				}
+			}
+			MotionEvent.ACTION_UP -> {
+				if (!dragging) {
+					if (pressedArrow >= 0)
+						talkArrow(pressedArrow)
+					else if (pressedVerb >= 0)
+						send(TAP_VERB, st.verbIds[pressedVerb])
+				}
+				cancelTouch()
+				invalidate()
+			}
+			MotionEvent.ACTION_CANCEL -> {
+				cancelTouch()
+				invalidate()
+			}
+		}
+		return true
+	}
+
 	override fun onTouchEvent(e: MotionEvent): Boolean {
 		val st = state
-		if (style == null || st == null || st.mode != LowerInterfaceState.MODE_PLAY || st.verbIds.isEmpty())
+		if (style == null || st == null || st.verbIds.isEmpty() ||
+				(st.mode != LowerInterfaceState.MODE_PLAY && st.mode != LowerInterfaceState.MODE_TALK))
 			return true // black, or only the sentence line: touches go nowhere
+		if (st.mode == LowerInterfaceState.MODE_TALK)
+			return talkTouch(e)
 		val slop = 12 * resources.displayMetrics.density
 		when (e.actionMasked) {
 			MotionEvent.ACTION_DOWN -> {
