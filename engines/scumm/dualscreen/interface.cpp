@@ -971,7 +971,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 			continue;
 		const Common::U32String text = lowerInterfaceText(i);
 		if (v.curRect.top < vs.topline + 8) {
-			next.sentence = text; // The sentence line, above the boxes
+			next.sentence = Common::U32String(Common::String::format("[TEMPORARY id %d] ", v.verbid)) + text; // The sentence line, above the boxes
 			sentenceSlot = i;
 			sentenceRect = v.curRect;
 			continue;
