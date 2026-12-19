@@ -55,7 +55,7 @@ class LowerInterfaceState(
 		const val MODE_NONE = 0
 		const val MODE_BLANK = 1
 		const val MODE_PLAY = 2
-		/** A conversation: the verbs are the answer lines, then the game's arrows (empty names). */
+		/** A conversation: the verbs are the answer lines, then the game's arrows (empty names, up and down; active: shown). */
 		const val MODE_TALK = 3
 	}
 }
@@ -656,7 +656,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	/** Can arrow [a] (0 up, 1 down) scroll: the list here, else the game's own arrow. */
 	private fun talkCanScroll(a: Int): Boolean {
 		val local = if (a == 0) scroll > 0.5f else scroll < talkMaxScroll() - 0.5f
-		return local || talkGameArrows.getOrNull(a) != null
+		val st = state ?: return local
+		return local || talkGameArrows.getOrNull(a)?.let { st.verbActive[it] } == true
 	}
 
 	/** The room around an answer's text in its tile: twice the larger spacing. */
@@ -722,7 +723,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			scroll = target.coerceIn(0f, talkMaxScroll())
 			invalidate()
 		} else {
-			talkGameArrows.getOrNull(a)?.let { send(TAP_VERB, st.verbIds[it]) }
+			talkGameArrows.getOrNull(a)?.takeIf { st.verbActive[it] }?.let { send(TAP_VERB, st.verbIds[it]) }
 		}
 	}
 

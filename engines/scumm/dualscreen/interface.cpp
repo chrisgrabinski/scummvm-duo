@@ -1259,29 +1259,37 @@ void ScummEngine::updateLowerInterface(bool items) {
 				return a.rect.top < b.rect.top;
 			return a.rect.left < b.rect.left;
 		});
-		Common::Array<Placed> arrows;
+		// The game's scroll arrows: image verbs, or text verbs drawn only with arrow glyphs (no
+		// letters: Monkey Island's sword fights, verb 110), up or down by where they are; sent
+		// as both, up first, active when the game shows them (id 0: none)
+		OSystem::LowerInterfaceVerb arrows[2];
+		const int middle = vs.topline + vs.h / 2;
 		const SplitInventory *inv = splitInventory();
 		for (int i = 1; i < _numVerbs; i++) {
 			const VerbSlot &v = _verbs[i];
-			if (!v.verbid || v.saveid || v.curmode != 1 || v.type != kImageVerbType || v.curRect.top < vs.topline)
+			if (!v.verbid || v.saveid || v.curmode != 1 || v.curRect.top < vs.topline || v.curRect.right <= v.curRect.left)
 				continue;
 			if (inv && v.verbid >= inv->sideVerb && v.verbid < inv->sideVerb + inv->numSideVerbs)
 				continue;
-			Placed placed;
-			placed.rect = v.curRect;
-			placed.verb.id = v.verbid;
-			placed.slot = 0;
-			arrows.push_back(placed);
+			if (textUi && (v.verbid == textUi->talkUp || v.verbid == textUi->talkDown || v.verbid == textUi->upArrow ||
+			               v.verbid == textUi->downArrow || (v.verbid >= textUi->firstItem && v.verbid <= textUi->lastItem)))
+				continue;
+			if (v.type != kImageVerbType && (v.verbid == 100 || !getResourceAddress(rtVerb, i) || !lowerInterfaceBytes(i).empty()))
+				continue;
+			OSystem::LowerInterfaceVerb &a = arrows[(v.curRect.top + v.curRect.bottom) / 2 < middle ? 0 : 1];
+			if (!a.id) {
+				a.id = v.verbid;
+				a.active = true;
+			}
 		}
-		Common::sort(arrows.begin(), arrows.end(), [](const Placed &a, const Placed &b) {
-			return a.rect.top < b.rect.top;
-		});
 		for (uint i = 0; i < verbs.size(); i++) {
 			next.verbs.push_back(verbs[i].verb);
 			verbTexts.push_back(lowerTextOfSlot(verbs[i].slot));
 		}
-		for (uint i = 0; i < arrows.size() && i < 2; i++)
-			next.verbs.push_back(arrows[i].verb);
+		if (arrows[0].id || arrows[1].id) {
+			next.verbs.push_back(arrows[0]);
+			next.verbs.push_back(arrows[1]);
+		}
 		if (textUi && textUi->talkUp)
 			addTextArrows(next, textUi->talkUp, textUi->talkDown, false);
 	}
