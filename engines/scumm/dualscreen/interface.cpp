@@ -362,6 +362,14 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 		}
 	}
 
+	// The image verbs beside the items the game shows now (the kids' faces)
+	Common::Array<int> sideVerbs;
+	for (int k = 0; k < inv->numSideVerbs; k++) {
+		const int slot = getVerbSlot(inv->sideVerb + k, 0);
+		if (slot && _verbs[slot].curmode == 1 && _verbs[slot].type == kImageVerbType)
+			sideVerbs.push_back(inv->sideVerb + k);
+	}
+
 	// The game shows its arrows only when it has more items than slots
 	if ((int)items.size() > inv->numSlots)
 		captureSplitArrows(*inv);
@@ -381,9 +389,12 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 	}
 	for (uint i = 0; i < items.size(); i++)
 		sig += Common::String::format(splitObjectBusy(items[i]) ? "%d*," : "%d,", items[i]);
+	for (uint i = 0; i < sideVerbs.size(); i++)
+		sig += Common::String::format("v%d,", sideVerbs[i]);
 	if (sig != _splitItemsSignature) {
 		_splitItemsSignature = sig;
 		_splitItems = items;
+		_splitSideVerbs = sideVerbs;
 		renderSplitScreenItems(*inv);
 	}
 
@@ -398,9 +409,9 @@ bool ScummEngine::addSplitScreenItems(Common::Array<OSystem::SplitScreenElement>
 		elements.push_back(e);
 	}
 	if (!_splitArrows[0].empty() && !_splitArrows[1].empty()) {
-		// The arrows, after the items: the backend scrolls its grid with them
+		// The arrows, after the items and the side verbs: the backend scrolls its grid with them
 		for (int a = 0; a < 2; a++) {
-			const int x = (_splitItems.size() + 1 + a) * kSplitItemPitch;
+			const int x = (_splitItems.size() + _splitSideVerbs.size() + 1 + a) * kSplitItemPitch;
 			e.group = OSystem::kSplitScrollUpImage + a;
 			e.src = Common::Rect(x, 0, x + _splitArrowW[a], _splitArrowH[a]);
 			elements.push_back(e);
@@ -570,7 +581,8 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 	const bool arrows = !_splitArrows[0].empty() && !_splitArrows[1].empty();
 	const int imageH = MAX(inv.h, arrows ? MAX(_splitArrowH[0], _splitArrowH[1]) : 0);
 	Graphics::Surface image;
-	image.create((icons.size() + (arrows ? 2 : 0)) * kSplitItemPitch, imageH, format);
+	const int sides = _splitSideVerbs.size();
+	image.create((icons.size() + sides + (arrows ? 2 : 0)) * kSplitItemPitch, imageH, format);
 	image.fillRect(Common::Rect(image.w, image.h), format.ARGBToColor(255, 0, 0, 0));
 	for (uint i = 0; i < icons.size(); i++) {
 		memset(buffer.data(), 0, buffer.size());
@@ -590,8 +602,26 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 		}
 	}
 
+	// The side verbs' own images, after the items (drawing sets their rectangles: kept as they were)
+	for (int k = 0; k < sides; k++) {
+		const int slot = getVerbSlot(_splitSideVerbs[k], 0);
+		if (!slot)
+			continue;
+		memset(buffer.data(), 0, buffer.size());
+		const VerbSlot savedSide = _verbs[slot];
+		drawVerbBitmap(slot, 0, vs.topline);
+		_verbs[slot] = savedSide;
+		const byte *pixels = &buffer[vs.xstart];
+		const int x0 = (icons.size() + k) * kSplitItemPitch;
+		for (int y = 0; y < inv.h && y < vs.h; y++) {
+			const byte *src = pixels + y * vs.pitch;
+			for (int x = 0; x < inv.w; x++)
+				image.setPixel(x0 + x, y, format.ARGBToColor(255, _currentPalette[src[x] * 3], _currentPalette[src[x] * 3 + 1], _currentPalette[src[x] * 3 + 2]));
+		}
+	}
+
 	for (int a = 0; arrows && a < 2; a++) {
-		const int x0 = (icons.size() + a) * kSplitItemPitch;
+		const int x0 = (icons.size() + sides + a) * kSplitItemPitch;
 		for (int y = 0; y < _splitArrowH[a]; y++) {
 			for (int x = 0; x < _splitArrowW[a]; x++) {
 				const byte c = _splitArrows[a][y * _splitArrowW[a] + x];
@@ -931,8 +961,11 @@ void ScummEngine::updateLowerInterface(bool items) {
 		next.mode = OSystem::LowerInterface::kModeBlank;
 	} else if (items) {
 		next.mode = OSystem::LowerInterface::kModePlay;
-		next.items = _splitItems.size();
+		// The side verbs after the items, as negative numbers (verb 103: -103)
 		next.itemObjects = _splitItems;
+		for (uint k = 0; k < _splitSideVerbs.size(); k++)
+			next.itemObjects.push_back(-_splitSideVerbs[k]);
+		next.items = next.itemObjects.size();
 		// By rows, then columns
 		Common::sort(verbs.begin(), verbs.end(), [](const Placed &a, const Placed &b) {
 			if (ABS(a.rect.top - b.rect.top) > 3)
@@ -1003,8 +1036,12 @@ Common::U32String ScummEngine::lowerInterfaceText(int slot) {
 void ScummEngine::handleLowerInterfaceTap(int what, int id) {
 	const bool right = (what & 1) != 0;
 	if (what - right == OSystem::kLowerInterfaceTapItem) {
-		tapSplitScreenItem(id, right);
-		return;
+		if (id < (int)_splitItems.size()) {
+			tapSplitScreenItem(id, right);
+			return;
+		}
+		// A side verb (a kid's face): a click on it, as in the game
+		id = id - _splitItems.size() < _splitSideVerbs.size() ? _splitSideVerbs[id - _splitItems.size()] : 0;
 	}
 	if (_userPut <= 0)
 		return;

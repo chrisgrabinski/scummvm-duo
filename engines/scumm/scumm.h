@@ -1461,6 +1461,7 @@ protected:
 	virtual int splitSlotObject(int slot);
 	virtual void splitScrollTo(int obj, int index);
 	Common::Array<int> _splitItems;    // The items shown, in the order of the game's inventory
+	Common::Array<int> _splitSideVerbs; // The image verbs shown beside them (SplitInventory::sideVerb)
 	Common::String _splitItemsSignature;
 	Common::Array<byte> _splitEmptySlot; // The look of an empty slot, for games without an image for it
 	Common::Array<byte> _splitArrows[2];  // The look of the game's arrows that scroll its slots (up, down)

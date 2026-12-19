@@ -54,6 +54,7 @@ struct SplitInventory {
 	int left, top, right, bottom; // The part of a slot that is drawn, without its black edges
 	int hiddenClass;    // Items of this class are not shown
 	int keptOut, keptOutClass; // This object is not shown while it has this class (0: none)
+	int sideVerb, numSideVerbs; // Image verbs beside the items, shown with them (Day of the Tentacle: the kids' faces)
 };
 
 /** The parts of the interface the lower screen shows. */
