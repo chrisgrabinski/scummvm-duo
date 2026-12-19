@@ -274,17 +274,18 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		invalidate()
 	}
 
-	/** The sentence and verbs in the game's font: white text, black for the font's own shadow. */
-	private class FontText(val bitmap: Bitmap, val ownShadow: Boolean)
+	/** The sentence and verbs in the game's font: white text, black for the font's own shadow; one bitmap per line. */
+	private class FontText(val lines: List<Bitmap>, val ownShadow: Boolean)
 	private var sentenceText: FontText? = null
 	private var verbTexts: Map<Int, FontText> = emptyMap()
 
-	/** The verbs' height in font pixels (the rows they draw in): one scale for all texts. */
+	/** The verbs' line height in font pixels (the rows they draw in): one scale for all texts. */
 	private var fontHeight = 0
 
 	fun setTexts(rows: List<Bitmap>, verbIds: IntArray) {
-		// The rows are as high as the tallest font: each text keeps the rows with pixels, the
-		// verbs all the same band (so that they share one size), the sentence that band and its own
+		// One row per line (a verb's id once per line), as high as the tallest font: each line
+		// keeps the rows with pixels, the verbs' all the same band (so that they share one
+		// size), the sentence that band and its own
 		class Ink(val right: Int, val top: Int, val bottom: Int, val shadow: Boolean)
 		fun ink(b: Bitmap): Ink? {
 			val px = IntArray(b.width * b.height)
@@ -304,25 +305,34 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			}
 			return if (right == 0) null else Ink(right, top, bottom, shadow)
 		}
-		fun crop(b: Bitmap, i: Ink, top: Int, bottom: Int) = FontText(Bitmap.createBitmap(b, 0, top, i.right, bottom - top), i.shadow)
+		fun crop(b: Bitmap, i: Ink?, top: Int, bottom: Int) = Bitmap.createBitmap(b, 0, top, max(1, i?.right ?: 1), bottom - top)
 		val inks = rows.map { ink(it) }
 		val verbInks = inks.drop(1).filterNotNull()
 		var top = verbInks.minOfOrNull { it.top } ?: 0
 		var bottom = verbInks.maxOfOrNull { it.bottom } ?: 0
 		fontHeight = bottom - top
-		verbTexts = verbIds.indices.mapNotNull { i ->
-			val b = rows.getOrNull(i + 1) ?: return@mapNotNull null
-			val v = inks.getOrNull(i + 1) ?: return@mapNotNull null
-			verbIds[i] to crop(b, v, top, bottom)
-		}.toMap()
+		val texts = mutableMapOf<Int, FontText>()
+		var i = 0
+		while (i < verbIds.size) {
+			var j = i
+			while (j + 1 < verbIds.size && verbIds[j + 1] == verbIds[i])
+				j++
+			val rowsOf = (i..j).map { it + 1 }.filter { it < rows.size }
+			if (fontHeight > 0 && rowsOf.any { inks[it] != null })
+				texts[verbIds[i]] = FontText(rowsOf.map { crop(rows[it], inks[it], top, bottom) }, rowsOf.any { inks[it]?.shadow == true })
+			i = j + 1
+		}
+		verbTexts = texts
 		sentenceText = inks.getOrNull(0)?.let { s ->
 			if (fontHeight == 0) {
 				top = s.top
 				bottom = s.bottom
 				fontHeight = bottom - top
 			}
-			crop(rows[0], s, min(top, s.top), max(bottom, s.bottom))
+			val t = min(top, s.top)
+			FontText(listOf(Bitmap.createBitmap(rows[0], 0, t, s.right, max(bottom, s.bottom) - t)), s.shadow)
 		}
+		layoutParts()
 		invalidate()
 	}
 
@@ -341,23 +351,30 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	 * 2 px down and right, as with Roboto.
 	 */
 	private fun drawFontText(canvas: Canvas, t: FontText, r: RectF, padding: Float, size: Float, color: Int, shadow: Int) {
-		val b = t.bitmap
+		val lineH = t.lines.maxOf { it.height }
+		val textW = t.lines.maxOf { it.width }
 		val roomW = r.width() - 2 * padding
 		val roomH = r.height() - 2 * padding
-		var k = max(1f, Math.round(size / max(1, fontHeight)).toFloat())
-		k = min(k, max(1f, floor(min(roomW / b.width, roomH / b.height))))
-		val w = b.width * k
-		val h = b.height * k
-		val dst = RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2)
-		val src = Rect(0, 0, b.width, b.height)
+		var k = fontScale(size).toFloat()
+		k = min(k, max(1f, floor(min(roomW / textW, roomH / (lineH * t.lines.size)))))
 		val shadowColor = if (Color.alpha(shadow) > 0) shadow else Color.BLACK
-		if (!t.ownShadow && Color.alpha(shadow) > 0) {
-			fontPaint.colorFilter = tint(shadow, shadow)
-			canvas.drawBitmap(b, src, RectF(dst.left + u(2f), dst.top + u(2f), dst.right + u(2f), dst.bottom + u(2f)), fontPaint)
+		val top = r.centerY() - lineH * k * t.lines.size / 2
+		for ((n, b) in t.lines.withIndex()) {
+			val w = b.width * k
+			val y = top + n * lineH * k
+			val dst = RectF(r.centerX() - w / 2, y, r.centerX() + w / 2, y + b.height * k)
+			val src = Rect(0, 0, b.width, b.height)
+			if (!t.ownShadow && Color.alpha(shadow) > 0) {
+				fontPaint.colorFilter = tint(shadow, shadow)
+				canvas.drawBitmap(b, src, RectF(dst.left + u(2f), dst.top + u(2f), dst.right + u(2f), dst.bottom + u(2f)), fontPaint)
+			}
+			fontPaint.colorFilter = tint(color, shadowColor)
+			canvas.drawBitmap(b, src, dst, fontPaint)
 		}
-		fontPaint.colorFilter = tint(color, shadowColor)
-		canvas.drawBitmap(b, src, dst, fontPaint)
 	}
+
+	/** The game font's whole multiple for a text [size] high. */
+	private fun fontScale(size: Float) = max(1, Math.round(size / max(1, fontHeight)))
 
 	/** The pictures of the image verbs shown with the items (object -n), in their own size. */
 	private var sidePictures: List<Bitmap> = emptyList()
@@ -460,6 +477,11 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		talkTileH = (vh - 2 * gap) / 3 // A verb tile of the 3-row grid
 		talkLines = st.verbNames.indices.filter { st.verbNames[it].isNotEmpty() }
 		talkGameArrows = st.verbNames.indices.filter { st.verbNames[it].isEmpty() }
+		// Each answer's tile is a verb tile and a line more for each line break
+		val gameFont = s.verbGameFont && fontHeight > 0
+		text.textSize = u(s.fontSize)
+		val talkLineH = if (gameFont) (fontScale(u(s.fontSize) * 0.8f * s.gameFontScale) * fontHeight).toFloat() else text.fontSpacing
+		talkHeights = talkLines.map { v -> talkTileH + (st.verbNames[v].count { it == '\n' }) * talkLineH }
 
 		scroll = scroll.coerceIn(0f, maxScroll())
 	}
@@ -469,6 +491,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	private val talkListRect = RectF()
 	private val talkArrowRects = arrayOf(RectF(), RectF())
 	private var talkTileH = 0f
+	private var talkHeights: List<Float> = emptyList()
 	/** The answer lines and the game's own arrows (indexes into the state's verbs). */
 	private var talkLines: List<Int> = emptyList()
 	private var talkGameArrows: List<Int> = emptyList()
@@ -477,14 +500,17 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 
 	private fun talkMaxScroll(): Float {
 		val gap = u(style?.spaceSm ?: return 0f)
-		val content = talkLines.size * talkTileH + max(0, talkLines.size - 1) * gap
+		val content = talkHeights.sum() + max(0, talkHeights.size - 1) * gap
 		return max(0f, content - talkListRect.height())
 	}
 
 	private fun talkRect(index: Int, out: RectF): RectF {
 		val gap = u(style!!.spaceSm)
-		val y = talkListRect.top + index * (talkTileH + gap) - scroll
-		return out.apply { set(talkListRect.left, y, talkListRect.right, y + talkTileH) }
+		var y = talkListRect.top - scroll
+		for (n in 0 until index)
+			y += (talkHeights.getOrNull(n) ?: talkTileH) + gap
+		val h = talkHeights.getOrNull(index) ?: talkTileH
+		return out.apply { set(talkListRect.left, y, talkListRect.right, y + h) }
 	}
 
 	/** Can arrow [a] (0 up, 1 down) scroll: the list here, else the game's own arrow. */
@@ -498,14 +524,16 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		canvas.save()
 		canvas.clipRect(talkListRect)
 		val r = RectF()
-		val gap = u(s.spaceSm)
-		val rows = max(talkLines.size, ceil((talkListRect.height() + gap) / (talkTileH + gap)).toInt())
-		for (i in 0 until rows) {
+		var i = 0
+		while (talkTileH > 0f && i < 200) {
 			talkRect(i, r)
+			if (i >= talkLines.size && r.top > talkListRect.bottom)
+				break // the lines, then empty tiles to fill the box
+			i++
 			if (r.bottom < talkListRect.top || r.top > talkListRect.bottom)
 				continue
 			tile(canvas, r, s)
-			val v = talkLines.getOrNull(i) ?: continue
+			val v = talkLines.getOrNull(i - 1) ?: continue
 			val (color, shadow) = if (pressedVerb == v) s.tileColorPressed to s.tileShadowPressed else s.tileColor to s.tileShadow
 			text.textSize = u(s.fontSize)
 			text.color = color
@@ -594,7 +622,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		if (s.actionGameFont && sentenceFont != null && st.sentence.isNotEmpty())
 			drawFontText(canvas, sentenceFont, actionRect, u(s.sectionBorderWidth), u(s.actionFontSize) * 0.8f * s.gameFontScale, s.actionColor, s.tileShadow)
 		else
-			drawFitted(canvas, st.sentence, actionRect, u(s.sectionBorderWidth), s.tileShadow)
+			drawFitted(canvas, st.sentence.replace('\n', ' '), actionRect, u(s.sectionBorderWidth), s.tileShadow)
 
 		// No verbs: only the sentence line (Monkey Island 2's coffin boat: "Row to")
 		if (st.verbIds.isEmpty())
@@ -695,19 +723,24 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	private fun drawFitted(canvas: Canvas, s: String, r: RectF, padding: Float, shadow: Int = Color.TRANSPARENT) {
 		if (s.isEmpty())
 			return
+		val lines = s.split('\n')
 		val room = r.width() - 2 * padding
 		val size = text.textSize
-		val needed = text.measureText(s)
+		val needed = lines.maxOf { text.measureText(it) }
 		if (needed > room && room > 0)
 			text.textSize = size * room / needed
-		val y = r.centerY() - (text.descent() + text.ascent()) / 2
-		if (Color.alpha(shadow) > 0) {
-			val color = text.color
-			text.color = shadow
-			canvas.drawText(s, r.centerX() + u(2f), y + u(2f), text)
-			text.color = color
+		val lineH = text.fontSpacing
+		val first = r.centerY() - lineH * (lines.size - 1) / 2 - (text.descent() + text.ascent()) / 2
+		for ((n, line) in lines.withIndex()) {
+			val y = first + n * lineH
+			if (Color.alpha(shadow) > 0) {
+				val color = text.color
+				text.color = shadow
+				canvas.drawText(line, r.centerX() + u(2f), y + u(2f), text)
+				text.color = color
+			}
+			canvas.drawText(line, r.centerX(), y, text)
 		}
-		canvas.drawText(s, r.centerX(), y, text)
 		text.textSize = size
 	}
 

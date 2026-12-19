@@ -1089,12 +1089,23 @@ Common::String ScummEngine::lowerInterfaceBytes(int slot) {
 	byte buf[270];
 	convertMessageToString(msg, buf, sizeof(buf));
 	buf[sizeof(buf) - 1] = 0;
+	// convertMessageToString keeps the game's control codes: 0xFF 1 is a line break (long
+	// answers), 2, 3 and 8 stand alone, 9 to 14 take two bytes more
 	Common::String text;
 	for (const byte *b = buf; *b; b++) {
-		if (*b < ' ')
-			text += ' '; // A line break in a long answer
-		else if (*b != '@')
+		if (*b == 0xFF && b[1]) {
+			const byte code = *++b;
+			if (code == 1)
+				text += '\n';
+			else if (code >= 9 && code <= 14) {
+				for (int k = 0; k < 2 && b[1]; k++)
+					b++;
+			}
+		} else if (*b < ' ') {
+			text += ' ';
+		} else if (*b != '@') {
 			text += (char)*b;
+		}
 	}
 	text.trim();
 	return text;
@@ -1119,12 +1130,34 @@ Common::U32String ScummEngine::lowerInterfaceText(int slot) {
 void ScummEngine::sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<int> &verbSlots) {
 	if (!_charset)
 		return;
+	// One row per line: the sentence's first, then each verb's lines (its id once per line)
 	Common::Array<int> slots;
-	slots.push_back(sentenceSlot);
-	slots.push_back(verbSlots);
+	Common::Array<Common::String> lines;
 	Common::Array<int> ids;
-	for (uint i = 0; i < verbSlots.size(); i++)
-		ids.push_back(_verbs[verbSlots[i]].verbid);
+	for (int i = -1; i < (int)verbSlots.size(); i++) {
+		const int slot = i < 0 ? sentenceSlot : verbSlots[i];
+		Common::String all = slot > 0 ? lowerInterfaceBytes(slot) : Common::String();
+		if (i < 0) {
+			// The sentence stays one line
+			for (uint k = 0; k < all.size(); k++) {
+				if (all[k] == '\n')
+					all.setChar(' ', k);
+			}
+		}
+		uint start = 0;
+		for (;;) {
+			uint end = start;
+			while (end < all.size() && all[end] != '\n')
+				end++;
+			slots.push_back(slot);
+			lines.push_back(Common::String(all.c_str() + start, end - start));
+			if (i >= 0)
+				ids.push_back(_verbs[slot].verbid);
+			if (end >= all.size())
+				break;
+			start = end + 1;
+		}
+	}
 
 	const int savedCharset = _charset->getCurID();
 	byte savedMap[sizeof(_charsetColorMap)];
@@ -1132,13 +1165,12 @@ void ScummEngine::sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<
 	for (uint i = 0; i < sizeof(_charsetColorMap); i++)
 		_charsetColorMap[i] = i; // The font's own colour numbers: 1 the text, the rest its shadow
 
-	Common::Array<Common::String> texts(slots.size());
+	Common::Array<Common::String> &texts = lines;
 	int width = 1, height = 1;
 	for (uint i = 0; i < slots.size(); i++) {
 		if (slots[i] <= 0)
 			continue;
 		_charset->setCurID(_verbs[slots[i]].charset_nr);
-		texts[i] = lowerInterfaceBytes(slots[i]);
 		int w = 0;
 		for (uint k = 0; k < texts[i].size(); k++)
 			w += _charset->getCharWidth((byte)texts[i][k]);
