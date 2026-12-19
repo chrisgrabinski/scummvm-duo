@@ -961,6 +961,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 		int slot;
 	};
 	int sentenceSlot = 0;
+	Common::Rect sentenceRect;
 	Common::Array<Placed> verbs;
 	for (int i = 1; i < _numVerbs; i++) {
 		const VerbSlot &v = _verbs[i];
@@ -972,6 +973,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 		if (v.curRect.top < vs.topline + 8) {
 			next.sentence = text; // The sentence line, above the boxes
 			sentenceSlot = i;
+			sentenceRect = v.curRect;
 			continue;
 		}
 		// The verbs are at the left; the inventory at their right is drawn from the items
@@ -1029,6 +1031,18 @@ void ScummEngine::updateLowerInterface(bool items) {
 		// A conversation: the answer lines top to bottom, then the game's scroll arrows (image
 		// verbs in the verb screen, not the side verbs), up first, with empty names
 		next.mode = OSystem::LowerInterface::kModeTalk;
+		// In Monkey Island 1 and 2 and Day of the Tentacle the first answer sits on the
+		// sentence line's row: it is an answer, and there is no sentence
+		if (sentenceSlot && !next.sentence.empty()) {
+			Placed placed;
+			placed.rect = sentenceRect;
+			placed.verb.id = _verbs[sentenceSlot].verbid;
+			placed.verb.name = next.sentence;
+			placed.slot = sentenceSlot;
+			verbs.push_back(placed);
+		}
+		next.sentence.clear();
+		sentenceSlot = 0;
 		Common::sort(verbs.begin(), verbs.end(), [](const Placed &a, const Placed &b) {
 			if (ABS(a.rect.top - b.rect.top) > 3)
 				return a.rect.top < b.rect.top;
