@@ -988,7 +988,12 @@ Common::U32String ScummEngine::lowerInterfaceText(int slot) {
 	buf[sizeof(buf) - 1] = 0;
 	Common::String text;
 	for (const byte *b = buf; *b; b++) {
-		if (*b != '@')
+		// Day of the Tentacle's verb font draws "oo" and "ll" as one glyph each, to fit the plates
+		if (_game.id == GID_TENTACLE && *b == 0xB0)
+			text += "oo";
+		else if (_game.id == GID_TENTACLE && *b == 0xB8)
+			text += "ll";
+		else if (*b != '@')
 			text += (char)*b;
 	}
 	text.trim();

@@ -10,5 +10,10 @@
   "tile-border-shadow": "transparent",
   "tile-color": "#7f287f",
   "tile-color-active": "#df4fdf",
-  "tile-shadow-color": "#4f004f"
+  "tile-shadow-color": "#4f004f",
+  "verbs": {
+    "hide": [
+      11
+    ]
+  }
 }

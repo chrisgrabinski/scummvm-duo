@@ -1,6 +1,9 @@
 {
-  "comment": "Indiana Jones and the Fate of Atlantis: Chris's design (CodePen, 2026-12-18). Lengths are CSS px of an 800 x 600 screen; the app scales them to the lower screen by min(width / 800, height / 600) and lets the grids reflow, as the CSS does. verbs.hide: verb numbers not shown (11 is Walk to, which the game never draws).",
-  "reference": { "width": 800, "height": 600 },
+  "comment": "Indiana Jones and the Fate of Atlantis: Chris's design (CodePen, 2026-12-18). Lengths are CSS px of an 800 x 600 screen; the app scales them to the lower screen by min(width / 800, height / 600) and lets the grids reflow, as the CSS does. verbs.hide: verb numbers not shown (Walk to, which the game never draws: 10 here, 11 in Monkey Island; checked with files/duo-interface.txt).",
+  "reference": {
+    "width": 800,
+    "height": 600
+  },
   "space-sm": 4,
   "space-md": 8,
   "font-size": 32,
@@ -17,6 +20,18 @@
   "tile-border-shadow": "#4e4534",
   "tile-color": "#a39f7c",
   "tile-color-active": "#f4ee64",
-  "verbs": { "columns": 3, "weight": 40, "hide": [11] },
-  "inventory": { "weight": 60, "tile-aspect": [4, 3] }
+  "verbs": {
+    "columns": 3,
+    "weight": 40,
+    "hide": [
+      10
+    ]
+  },
+  "inventory": {
+    "weight": 60,
+    "tile-aspect": [
+      4,
+      3
+    ]
+  }
 }

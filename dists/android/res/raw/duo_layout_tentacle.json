@@ -39,5 +39,10 @@
       "tile-color-active": "#ffff00",
       "tile-shadow-color": "#5f0063"
     }
+  },
+  "verbs": {
+    "hide": [
+      11
+    ]
   }
 }
