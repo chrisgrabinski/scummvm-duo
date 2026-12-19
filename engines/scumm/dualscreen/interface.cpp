@@ -1367,6 +1367,11 @@ void ScummEngine::sendLowerInterfaceTexts(const LowerText &sentence, const Commo
 	memcpy(savedMap, _charsetColorMap, sizeof(savedMap));
 	for (uint i = 0; i < sizeof(_charsetColorMap); i++)
 		_charsetColorMap[i] = i; // The font's own colour numbers: 1 the text, the rest its shadow
+	// The fonts of versions 1-3 draw in the current text colour, not through the map (else the
+	// app gets whatever the game drew last, a dark grey for it)
+	const byte savedColor = _charset->getColor();
+	if (_game.version <= 3)
+		_charset->setColor(1);
 
 	int width = 1, height = 1;
 	for (uint i = 0; i < lines.size(); i++) {
@@ -1403,6 +1408,8 @@ void ScummEngine::sendLowerInterfaceTexts(const LowerText &sentence, const Commo
 	}
 
 	memcpy(_charsetColorMap, savedMap, sizeof(savedMap));
+	if (_game.version <= 3)
+		_charset->setColor(savedColor);
 	_charset->setCurID(savedCharset);
 	g_system->setLowerInterfaceTexts(&image, height, ids);
 	image.free();
