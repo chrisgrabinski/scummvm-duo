@@ -981,7 +981,11 @@ void ScummEngine::updateLowerInterface(bool items) {
 		verbs.push_back(placed);
 	}
 
-	if (verbs.empty()) {
+	if (verbs.empty() && !next.sentence.empty() && _userPut > 0) {
+		// The game hides the verbs and the items but keeps its sentence line (Monkey Island 2's
+		// coffin boat: "Row to"): only that line. Not in cutscenes (no player control): black
+		next.mode = OSystem::LowerInterface::kModePlay;
+	} else if (verbs.empty()) {
 		next.mode = OSystem::LowerInterface::kModeBlank;
 	} else if (items) {
 		next.mode = OSystem::LowerInterface::kModePlay;

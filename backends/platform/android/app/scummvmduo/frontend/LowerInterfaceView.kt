@@ -393,6 +393,10 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		text.color = s.actionColor
 		drawFitted(canvas, st.sentence, actionRect, u(s.sectionBorderWidth), s.tileShadow)
 
+		// No verbs: only the sentence line (Monkey Island 2's coffin boat: "Row to")
+		if (st.verbIds.isEmpty())
+			return
+
 		section(canvas, verbSection, s)
 		section(canvas, inventorySection, s)
 
@@ -572,8 +576,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 
 	override fun onTouchEvent(e: MotionEvent): Boolean {
 		val st = state
-		if (style == null || st == null || st.mode != LowerInterfaceState.MODE_PLAY)
-			return true // black: touches go nowhere
+		if (style == null || st == null || st.mode != LowerInterfaceState.MODE_PLAY || st.verbIds.isEmpty())
+			return true // black, or only the sentence line: touches go nowhere
 		val slop = 12 * resources.displayMetrics.density
 		when (e.actionMasked) {
 			MotionEvent.ACTION_DOWN -> {
