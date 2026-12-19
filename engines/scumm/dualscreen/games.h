@@ -57,12 +57,24 @@ struct SplitInventory {
 	int sideVerb, numSideVerbs; // Image verbs beside the items, shown with them (Day of the Tentacle: the kids' faces)
 };
 
+// Games whose items are texts in verb slots (Indiana Jones and the Last Crusade, Monkey Island's
+// floppy versions): the slots firstItem-lastItem show a few items, which the verbs upArrow and
+// downArrow scroll; conversation answers are verbs 120 and up, which talkUp and talkDown (0: none)
+// scroll. All numbers from the verb slots the games set up (files/verbs-<game>.txt, 2026-12-19).
+struct TextInterface {
+	const char *layout;  // The app's style (OSystem::LowerInterface::game)
+	int firstItem, lastItem;
+	int upArrow, downArrow;
+	int talkUp, talkDown;
+};
+
 /** The parts of the interface the lower screen shows. */
 enum SplitStyle {
 	kSplitStyleNone,    // Nothing: the game stays on the upper screen (or has its own way)
 	kSplitStyleClassic, // Versions 1 and 2: sentence line, verbs as rows, inventory rows
 	kSplitStylePanel,   // Verb texts at the left, the inventory at their right (Monkey Island, Day of the Tentacle)
-	kSplitStyleBoxes    // A verb box and an inventory box (Fate of Atlantis)
+	kSplitStyleBoxes,   // A verb box and an inventory box (Fate of Atlantis)
+	kSplitStyleText     // Verbs and items as texts in verb slots (see TextInterface)
 };
 
 /** What a tap on the lower screen does. */
@@ -82,6 +94,7 @@ struct DualScreenGame {
 	bool itemsInBox;        // All the items are shown in place of the inventory box
 	bool snapshotPanel;     // The inventory box covers the scene: keep a snapshot of the scene above
 	bool customInterface;   // The app draws the lower screen in a style made for the game (OSystem::LowerInterface)
+	const TextInterface *text; // kSplitStyleText: which verbs are items and arrows
 };
 
 /** The entry for a game; a default one (by version) for games not in the table. */

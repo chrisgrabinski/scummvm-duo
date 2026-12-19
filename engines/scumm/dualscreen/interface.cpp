@@ -795,7 +795,7 @@ void ScummEngine_v6::handleLowerScreenTouch(Common::Point p, int what) {
 void ScummEngine::updateSplitScreenElements() {
 	// TEMPORARY (classic interfaces): every verb slot, and the inventory of versions 1-2, into
 	// files/verbs-<game>.txt when it changes
-	if (_game.id == GID_INDY3 || _game.id == GID_ZAK || _game.id == GID_MANIAC || _game.id == GID_MONKEY_VGA || _game.id == GID_MONKEY_EGA) {
+	if (_game.id == GID_MONKEY || _game.id == GID_INDY3 || _game.id == GID_ZAK || _game.id == GID_MANIAC || _game.id == GID_MONKEY_VGA || _game.id == GID_MONKEY_EGA) {
 		static Common::String last;
 		Common::String out = Common::String::format("game %s v%d platform %d split %d ego %d topline %d userput %d\n", _game.gameid, _game.version, (int)_game.platform, (int)g_system->getFeatureState(OSystem::kFeatureSplitScreen), (int)VAR(VAR_EGO), _virtscr[kVerbVirtScreen].topline, (int)_userPut);
 		for (int i = 1; i < _numVerbs; i++) {
@@ -825,6 +825,8 @@ void ScummEngine::updateSplitScreenElements() {
 	if (game.style == kSplitStyleNone)
 		return;
 	const bool classic = game.style == kSplitStyleClassic;
+	// Indiana Jones and the Last Crusade, Monkey Island (floppy): verbs and items are all texts
+	const bool textStyle = game.style == kSplitStyleText;
 	// Monkey Island (VGA), Monkey Island 2 and Day of the Tentacle have the verbs at the left and the inventory at their right
 	const bool monkey = game.style == kSplitStylePanel;
 
@@ -849,7 +851,7 @@ void ScummEngine::updateSplitScreenElements() {
 		}
 	}
 
-	if (classic) {
+	if (classic || textStyle) {
 		e.group = OSystem::kSplitSentence;
 		e.src = Common::Rect(0, vs.topline, _screenWidth, vs.topline + 8);
 		elements.push_back(e);
@@ -864,7 +866,7 @@ void ScummEngine::updateSplitScreenElements() {
 				continue;
 
 			e.src = v.curRect;
-			if (classic) {
+			if (classic || textStyle) {
 				e.group = OSystem::kSplitVerb;
 			} else if (!dialog && v.type != kImageVerbType && v.curRect.top < vs.topline + 8) {
 				_splitSentenceRect = v.curRect;
@@ -933,7 +935,7 @@ void ScummEngine::updateSplitScreenElements() {
 		}
 	}
 
-	if (!classic && !dialog) {
+	if (!classic && !textStyle && !dialog) {
 		if (_splitSentenceRect.isEmpty())
 			_splitSentenceRect = Common::Rect(0, vs.topline, _screenWidth, vs.topline + 8);
 		e.group = OSystem::kSplitSentence;
@@ -971,6 +973,26 @@ void ScummEngine::updateSplitScreen() {
 	}
 }
 
+// The verb the sentence starts with ("Pick up" in "Pick up whip"): the active one, or -1
+template<class T>
+static int activeVerb(const Common::Array<T> &verbs, const Common::U32String &sentence) {
+	int active = -1;
+	uint best = 0;
+	for (uint i = 0; i < verbs.size(); i++) {
+		const Common::U32String &name = verbs[i].verb.name;
+		if (name.size() <= best || name.size() > sentence.size())
+			continue;
+		bool prefix = sentence.size() == name.size() || sentence[name.size()] == ' ';
+		for (uint k = 0; prefix && k < name.size(); k++)
+			prefix = sentence[k] == name[k];
+		if (prefix) {
+			best = name.size();
+			active = i;
+		}
+	}
+	return active;
+}
+
 // ScummVM Duo: the lower screen drawn by the app in a style of its own, for games with
 // drawn items: the verb box of Fate of Atlantis (kSplitStyleBoxes) or the verbs at the left
 // of Monkey Island and Day of the Tentacle (kSplitStylePanel), and all the items. In conversations, whose lines
@@ -978,8 +1000,12 @@ void ScummEngine::updateSplitScreen() {
 void ScummEngine::updateLowerInterface(bool items) {
 	const VirtScreen &vs = _virtscr[kVerbVirtScreen];
 	const int verbsRight = dualScreenGame(_game).style == kSplitStylePanel ? 144 : 128;
+	// Items as texts (kSplitStyleText): the item slots are sent as verbs after the others, then
+	// the two arrows with empty names (active: the game can scroll that way). The style knows
+	// the item slots' numbers
+	const TextInterface *textUi = dualScreenGame(_game).text;
 	OSystem::LowerInterface next;
-	next.game = _game.gameid;
+	next.game = textUi ? textUi->layout : _game.gameid;
 	next.character = VAR(VAR_EGO);
 
 	struct Placed {
@@ -988,13 +1014,29 @@ void ScummEngine::updateLowerInterface(bool items) {
 		int slot;
 	};
 	int sentenceSlot = 0;
-	Common::Array<Placed> verbs;
+	Common::Array<Placed> verbs, textItems;
+	bool textAnswers = false;
 	for (int i = 1; i < _numVerbs; i++) {
 		const VerbSlot &v = _verbs[i];
 		if (!v.verbid || v.saveid || !v.curmode || v.type == kImageVerbType)
 			continue;
 		if (v.curRect.top < vs.topline || v.curRect.right <= v.curRect.left)
 			continue;
+		if (textUi && (v.verbid == textUi->upArrow || v.verbid == textUi->downArrow ||
+		               v.verbid == textUi->talkUp || v.verbid == textUi->talkDown))
+			continue; // Sent after the rest
+		if (textUi && v.verbid >= textUi->firstItem && v.verbid <= textUi->lastItem) {
+			const Common::U32String name = lowerInterfaceText(i);
+			if (name.empty())
+				continue;
+			Placed placed;
+			placed.rect = v.curRect;
+			placed.verb.id = v.verbid;
+			placed.verb.name = name;
+			placed.slot = i;
+			textItems.push_back(placed);
+			continue;
+		}
 		const Common::U32String text = lowerInterfaceText(i);
 		// The sentence line, above the boxes (verb 100 in Monkey Island 1 and 2 and Day of the
 		// Tentacle); an answer on its row (verbs 120 and up, in all four games) is a
@@ -1005,8 +1047,10 @@ void ScummEngine::updateLowerInterface(bool items) {
 			continue;
 		}
 		// The verbs are at the left; the inventory at their right is drawn from the items
-		if (v.curRect.left >= verbsRight || text.empty())
+		if ((!textUi && v.curRect.left >= verbsRight) || text.empty())
 			continue;
+		if (textUi && v.verbid >= 120)
+			textAnswers = true;
 		Placed placed;
 		placed.rect = v.curRect;
 		placed.verb.id = v.verbid;
@@ -1022,7 +1066,32 @@ void ScummEngine::updateLowerInterface(bool items) {
 		next.mode = OSystem::LowerInterface::kModePlay;
 	} else if (verbs.empty()) {
 		next.mode = OSystem::LowerInterface::kModeBlank;
-	} else if (items) {
+	} else if (textUi && !textAnswers) {
+		next.mode = OSystem::LowerInterface::kModePlay;
+		// The verbs by columns, then rows: the game's columns become rows of the app's grid
+		Common::sort(verbs.begin(), verbs.end(), [](const Placed &a, const Placed &b) {
+			if (ABS(a.rect.left - b.rect.left) > 3)
+				return a.rect.left < b.rect.left;
+			return a.rect.top < b.rect.top;
+		});
+		// The items as the game shows them: by rows, then columns
+		Common::sort(textItems.begin(), textItems.end(), [](const Placed &a, const Placed &b) {
+			if (ABS(a.rect.top - b.rect.top) > 3)
+				return a.rect.top < b.rect.top;
+			return a.rect.left < b.rect.left;
+		});
+		const int active = activeVerb(verbs, next.sentence);
+		for (uint i = 0; i < verbs.size(); i++) {
+			verbs[i].verb.active = (int)i == active;
+			next.verbs.push_back(verbs[i].verb);
+			verbSlots.push_back(verbs[i].slot);
+		}
+		for (uint i = 0; i < textItems.size(); i++) {
+			next.verbs.push_back(textItems[i].verb);
+			verbSlots.push_back(textItems[i].slot);
+		}
+		addTextArrows(next, textUi->upArrow, textUi->downArrow, true);
+	} else if (items && !textUi) {
 		next.mode = OSystem::LowerInterface::kModePlay;
 		// The side verbs after the items, as negative numbers (verb 103: -103)
 		next.itemObjects = _splitItems;
@@ -1035,21 +1104,7 @@ void ScummEngine::updateLowerInterface(bool items) {
 				return a.rect.top < b.rect.top;
 			return a.rect.left < b.rect.left;
 		});
-		// The verb the sentence starts with ("Pick up" in "Pick up whip") is the active one
-		int active = -1;
-		uint best = 0;
-		for (uint i = 0; i < verbs.size(); i++) {
-			const Common::U32String &name = verbs[i].verb.name;
-			if (name.size() <= best || name.size() > next.sentence.size())
-				continue;
-			bool prefix = next.sentence.size() == name.size() || next.sentence[name.size()] == ' ';
-			for (uint k = 0; prefix && k < name.size(); k++)
-				prefix = next.sentence[k] == name[k];
-			if (prefix) {
-				best = name.size();
-				active = i;
-			}
-		}
+		const int active = activeVerb(verbs, next.sentence);
 		for (uint i = 0; i < verbs.size(); i++) {
 			verbs[i].verb.active = (int)i == active;
 			next.verbs.push_back(verbs[i].verb);
@@ -1090,6 +1145,8 @@ void ScummEngine::updateLowerInterface(bool items) {
 		}
 		for (uint i = 0; i < arrows.size() && i < 2; i++)
 			next.verbs.push_back(arrows[i].verb);
+		if (textUi && textUi->talkUp)
+			addTextArrows(next, textUi->talkUp, textUi->talkDown, false);
 	}
 
 	if (_lowerInterfaceSent && next == _lowerInterface)
@@ -1099,6 +1156,27 @@ void ScummEngine::updateLowerInterface(bool items) {
 	g_system->setLowerInterface(next);
 	if (next.mode == OSystem::LowerInterface::kModePlay || next.mode == OSystem::LowerInterface::kModeTalk)
 		sendLowerInterfaceTexts(sentenceSlot, verbSlots);
+}
+
+// The scroll arrows of kSplitStyleText, which are text verbs: up, then down, with empty names;
+// active when the game offers them. always: send both even when neither is offered
+void ScummEngine::addTextArrows(OSystem::LowerInterface &next, int up, int down, bool always) {
+	const int ids[2] = { up, down };
+	bool any = false;
+	bool on[2];
+	for (int k = 0; k < 2; k++) {
+		const int slot = getVerbSlot(ids[k], 0);
+		on[k] = slot && _verbs[slot].curmode == 1;
+		any = any || on[k];
+	}
+	if (!any && !always)
+		return;
+	for (int k = 0; k < 2; k++) {
+		OSystem::LowerInterfaceVerb arrow;
+		arrow.id = ids[k];
+		arrow.active = on[k];
+		next.verbs.push_back(arrow);
+	}
 }
 
 // blank: black in the theme (when the game closes), else no themed interface

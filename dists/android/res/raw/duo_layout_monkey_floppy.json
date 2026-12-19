@@ -1,0 +1,28 @@
+{
+  "comment": "The Secret of Monkey Island, floppy versions (VGA/EGA, DOS and Amiga; the CD version has duo_layout_monkey): the Fate of Atlantis design in the game's interface colours (measured on the Duo, Amiga VGA, 2026-12-19: verbs #008822, sentence #006677). The highlight and the item colour are not measured yet (guesses). Items are texts: slots 101-106 as verbs, arrows 107/108 with empty names; 2 columns of tiles. Verbs in 4 columns: the game's columns become rows.",
+  "base": "atlantis",
+  "surface": "#000000",
+  "section-border-color": "#000000",
+  "action-color": "#006677",
+  "action-font-pixel": 4,
+  "talk-font-step": -1,
+  "tile-border-width": 0,
+  "tile-bg": "#001505",
+  "tile-border-light": "transparent",
+  "tile-border-shadow": "transparent",
+  "tile-color": "#008822",
+  "tile-color-active": "#44dd66",
+  "item-color": "#aa44aa",
+  "verbs": {
+    "columns": 4,
+    "hide": [],
+    "font-scale": 1.25
+  },
+  "inventory": {
+    "columns": 2,
+    "text-items": [
+      101,
+      106
+    ]
+  }
+}

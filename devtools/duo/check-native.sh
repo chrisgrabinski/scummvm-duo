@@ -18,7 +18,7 @@ if [ $# -gt 0 ]; then
 	FILES=("$@")
 else
 	cd "$SRC"
-	BASE=$(git rev-parse -q --verify '@{u}' || git merge-base HEAD duo)
+	BASE=$(git rev-parse -q --verify '@{u}' || git merge-base HEAD main)
 	mapfile -t FILES < <({ git diff --name-only "$BASE"; git diff --name-only; git ls-files -o --exclude-standard; } | sort -u | grep -E '\.(cpp|c)$' || true)
 fi
 [ ${#FILES[@]} -gt 0 ] || { echo "No C++ files changed."; exit 0; }

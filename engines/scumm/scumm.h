@@ -1481,6 +1481,7 @@ protected:
 	void sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<int> &verbSlots);
 	void handleLowerInterfaceTap(int what, int id);
 	void clearLowerInterface(bool blank = false);
+	void addTextArrows(OSystem::LowerInterface &next, int up, int down, bool always);
 	OSystem::LowerInterface _lowerInterface;
 	bool _lowerInterfaceSent = false;
 	Common::Rect _splitSentenceRect;

@@ -36,18 +36,25 @@ static const SplitInventory kIndy4   = {342,  1, 126,   5, 141, 101,  10,  111, 
 // A slot's top row is black (seen on the Duo, 2026-12-19)
 static const SplitInventory kTentacle= { 34,  0,   0,   3,   0, 200,   6,  208,  186,   60,  624,   624,  40, 24, 1, 1, 39, 22, 0,    0,   0, 103, 3 };
 
+//                                    layout           items     arrows    talk arrows
+static const TextInterface kIndy3Text  = { "indy3",         101, 106, 107, 108, 124, 125 };
+static const TextInterface kMonkeyText = { "monkey-floppy", 101, 106, 107, 108,   0,   0 };
+
 static const DualScreenGame kGames[] = {
 	//  game          style               touch                   inventory  verbBox slotGrid inBox  snapshot custom
-	{ GID_MONKEY,   kSplitStylePanel, kLowerTouchItems,       &kMonkey1, false, false, false, false, true  },
-	{ GID_MONKEY2,  kSplitStylePanel, kLowerTouchItems,       &kMonkey2, false, true,  false, false, true  },
-	{ GID_INDY4,    kSplitStyleBoxes, kLowerTouchItems,       &kIndy4,   false, false, true,  false, true  },
-	{ GID_TENTACLE, kSplitStylePanel, kLowerTouchItems,       &kTentacle,true,  false, false, false, true  },
-	{ GID_SAMNMAX,  kSplitStyleNone,  kLowerTouchPanelScript, nullptr,   false, false, false, true,  false },
-	{ GID_CMI,      kSplitStyleNone,  kLowerTouchChest,       nullptr,   false, false, false, false, false },
+	{ GID_MONKEY,   kSplitStylePanel, kLowerTouchItems,       &kMonkey1, false, false, false, false, true,  nullptr },
+	{ GID_MONKEY2,  kSplitStylePanel, kLowerTouchItems,       &kMonkey2, false, true,  false, false, true,  nullptr },
+	{ GID_INDY4,    kSplitStyleBoxes, kLowerTouchItems,       &kIndy4,   false, false, true,  false, true,  nullptr },
+	{ GID_TENTACLE, kSplitStylePanel, kLowerTouchItems,       &kTentacle,true,  false, false, false, true,  nullptr },
+	{ GID_SAMNMAX,  kSplitStyleNone,  kLowerTouchPanelScript, nullptr,   false, false, false, true,  false, nullptr },
+	{ GID_INDY3,      kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kIndy3Text },
+	{ GID_MONKEY_VGA, kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kMonkeyText },
+	{ GID_MONKEY_EGA, kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kMonkeyText },
+	{ GID_CMI,      kSplitStyleNone,  kLowerTouchChest,       nullptr,   false, false, false, false, false, nullptr },
 };
 
-static const DualScreenGame kClassic = { 0, kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, false };
-static const DualScreenGame kOther   = { 0, kSplitStyleNone,    kLowerTouchItems, nullptr, false, false, false, false, false };
+static const DualScreenGame kClassic = { 0, kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, false, nullptr };
+static const DualScreenGame kOther   = { 0, kSplitStyleNone,    kLowerTouchItems, nullptr, false, false, false, false, false, nullptr };
 
 const DualScreenGame &dualScreenGame(const GameSettings &game) {
 	for (uint i = 0; i < ARRAYSIZE(kGames); i++) {

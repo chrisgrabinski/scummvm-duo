@@ -116,6 +116,14 @@ class LowerInterfaceStyle(json: JSONObject) {
 	val sideObjects: List<Int> = json.getJSONObject("inventory").optJSONObject("side")?.optJSONArray("objects")
 		?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList()
 	val sideSlots = json.getJSONObject("inventory").optJSONObject("side")?.optInt("slots", 2) ?: 0
+	/**
+	 * Games without item pictures (Indiana Jones and the Last Crusade, Monkey Island's floppy
+	 * versions): the verb numbers [first, last] of the slots that show items as texts. The engine
+	 * sends them as verbs after the others, then the game's two scroll arrows with empty names.
+	 */
+	val textItems: IntRange? = json.getJSONObject("inventory").optJSONArray("text-items")?.let { it.getInt(0)..it.getInt(1) }
+	/** The items' text colour, when it differs from the verbs' (the games show them apart). */
+	val itemColor = color(json, "item-color") ?: tileColor
 
 	companion object {
 		// The games with a style of their own, by game id. A layout may name a "base" layout
@@ -123,6 +131,8 @@ class LowerInterfaceStyle(json: JSONObject) {
 		private val layouts = mapOf(
 			"atlantis" to R.raw.duo_layout_atlantis,
 			"monkey" to R.raw.duo_layout_monkey,
+			"monkey-floppy" to R.raw.duo_layout_monkey_floppy,
+			"indy3" to R.raw.duo_layout_indy3,
 			"monkey2" to R.raw.duo_layout_monkey2,
 			"tentacle" to R.raw.duo_layout_tentacle,
 		)
@@ -227,6 +237,14 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	private var tileW = 0f
 	private var tileH = 0f
 	private var scroll = 0f
+	/** The verbs in the grid, in its order (indexes into the state's verbs; text items are not). */
+	private var verbOrder: List<Int> = emptyList()
+	/** Text items: their verbs, the game's arrows (up, down; empty names) and each row's height. */
+	private var textItemVerbs: List<Int> = emptyList()
+	private var textArrows: List<Int> = emptyList()
+	private var textRowHeights: List<Float> = emptyList()
+	private var textMinH = 0f
+	private val textMode get() = style?.textItems != null && state?.mode == LowerInterfaceState.MODE_PLAY
 
 	init {
 		visibility = GONE
@@ -501,14 +519,24 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		val vy = verbSection.top + inset
 		val vw = verbSection.width() - 2 * inset
 		val vh = verbSection.height() - 2 * inset
+		val ti = s.textItems
+		if (ti != null && st.mode == LowerInterfaceState.MODE_PLAY) {
+			verbOrder = st.verbIds.indices.filter { st.verbNames[it].isNotEmpty() && st.verbIds[it] !in ti }
+			textItemVerbs = st.verbIds.indices.filter { st.verbNames[it].isNotEmpty() && st.verbIds[it] in ti }
+			textArrows = st.verbIds.indices.filter { st.verbNames[it].isEmpty() }.take(2)
+		} else {
+			verbOrder = st.verbIds.indices.toList()
+			textItemVerbs = emptyList()
+			textArrows = emptyList()
+		}
 		val cols = max(1, s.verbColumns)
-		val rows = max(1, ceil(st.verbIds.size / cols.toFloat()).toInt())
+		val rows = max(1, ceil(verbOrder.size / cols.toFloat()).toInt())
 		val cw = (vw - (cols - 1) * gap) / cols
 		val ch = (vh - (rows - 1) * gap) / rows
 		verbRects.clear()
-		for (i in st.verbIds.indices) {
-			val c = i % cols
-			val r = i / cols
+		for (n in verbOrder.indices) {
+			val c = n % cols
+			val r = n / cols
 			verbRects.add(RectF(vx + c * (cw + gap), vy + r * (ch + gap), vx + c * (cw + gap) + cw, vy + r * (ch + gap) + ch))
 		}
 
@@ -543,6 +571,26 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			for (k in 0 until s.sideSlots)
 				sideRects.add(RectF(sx, iy + k * (sh + gap), sx + tileW, iy + k * (sh + gap) + sh))
 		}
+		// Text items: columns of tiles (2 unless the style says), each row as high as a verb tile
+		// of a 3-row grid, or as its longest text needs, flowing as in a conversation
+		if (textMode) {
+			columns = if (s.inventoryColumns > 0) s.inventoryColumns else 2
+			tileW = (room - (columns - 1) * gap) / columns
+			listRect.set(ix, iy, ix + room, iy + ih)
+			textMinH = (vh - 2 * gap) / 3
+			val pad = talkPadding(s)
+			val k = talkScale(s)
+			text.textSize = u(s.fontSize)
+			textRowHeights = textItemVerbs.chunked(columns).map { row ->
+				row.maxOf { v ->
+					val font = if (s.verbGameFont && fontHeight > 0) verbTexts[st.verbIds[v]] else null
+					val textH = if (font != null) wrapWords(font, (tileW - 2 * pad) / k).size.let { n -> (n * font.words.maxOf { it.height } + (n - 1) * lineGap()) * k.toFloat() }
+						else { flowPaint.set(text); flowLayout(st.verbNames[v].replace('\n', ' '), (tileW - 2 * pad).toInt()).height.toFloat() }
+					max(textMinH, textH + 2 * pad)
+				}
+			}
+		}
+
 		// A conversation: one section over the whole screen (no sentence line), a column of
 		// answer tiles as high as a verb tile, and the arrows at the right
 		talkSection.set(0f, 0f, w, h)
@@ -686,6 +734,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			return talkMaxScroll()
 		val s = style ?: return 0f
 		val gap = u(s.spaceSm)
+		if (textMode)
+			return max(0f, textRowHeights.sum() + max(0, textRowHeights.size - 1) * gap - listRect.height())
 		val itemRows = ceil(gridItems.size / columns.toFloat()).toInt()
 		val content = itemRows * tileH + max(0, itemRows - 1) * gap
 		return max(0f, content - listRect.height())
@@ -698,6 +748,65 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		val x = listRect.left + c * (tileW + gap)
 		val y = listRect.top + r * (tileH + gap) - scroll
 		return out.apply { set(x, y, x + tileW, y + tileH) }
+	}
+
+	/** Text item tile [index] (also the empty ones after the items). */
+	private fun textTileRect(index: Int, out: RectF): RectF {
+		val gap = u(style!!.spaceSm)
+		val r = index / columns
+		var y = listRect.top - scroll
+		for (n in 0 until r)
+			y += (textRowHeights.getOrNull(n) ?: textMinH) + gap
+		val x = listRect.left + (index % columns) * (tileW + gap)
+		return out.apply { set(x, y, x + tileW, y + (textRowHeights.getOrNull(r) ?: textMinH)) }
+	}
+
+	/** Can arrow [a] (0 up, 1 down) scroll the text items: the list here, else the game's slots. */
+	private fun textCanScroll(a: Int): Boolean {
+		val local = if (a == 0) scroll > 0.5f else scroll < maxScroll() - 0.5f
+		val st = state ?: return local
+		return local || textArrows.getOrNull(a)?.let { st.verbActive[it] } == true
+	}
+
+	/** Arrow [a] with text items: a row of the list here, else the game's own arrow. */
+	private fun textArrow(a: Int) {
+		val st = state ?: return
+		val local = if (a == 0) scroll > 0.5f else scroll < maxScroll() - 0.5f
+		if (local) {
+			val gap = u(style!!.spaceSm)
+			scroll = (scroll + (if (a == 0) -1 else 1) * (textMinH + gap)).coerceIn(0f, maxScroll())
+			invalidate()
+		} else {
+			textArrows.getOrNull(a)?.takeIf { st.verbActive[it] }?.let { send(TAP_VERB, st.verbIds[it]) }
+		}
+	}
+
+	private fun drawTextItems(canvas: Canvas, s: LowerInterfaceStyle, st: LowerInterfaceState) {
+		canvas.save()
+		canvas.clipRect(listRect)
+		val r = RectF()
+		var i = 0
+		while (textMinH > 0f && i < 400) {
+			textTileRect(i, r)
+			if (i >= textItemVerbs.size && i % columns == 0 && r.top > listRect.bottom)
+				break // the items, then empty tiles to fill the box
+			i++
+			if (r.bottom < listRect.top || r.top > listRect.bottom)
+				continue
+			tile(canvas, r, s)
+			val v = textItemVerbs.getOrNull(i - 1) ?: continue
+			val (color, shadow) = if (pressedVerb == v) s.tileColorPressed to s.tileShadowPressed else s.itemColor to s.tileShadow
+			text.textSize = u(s.fontSize)
+			text.color = color
+			val font = if (s.verbGameFont) verbTexts[st.verbIds[v]] else null
+			if (font != null)
+				drawFontFlow(canvas, font, r, talkPadding(s), talkScale(s).toFloat(), color, shadow)
+			else
+				drawFlow(canvas, st.verbNames[v], r, talkPadding(s), color, shadow)
+		}
+		canvas.restore()
+		for (a in 0..1)
+			drawArrowTile(canvas, s, arrowRects[a], a, textCanScroll(a))
 	}
 
 	override fun onDraw(canvas: Canvas) {
@@ -730,20 +839,26 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		section(canvas, inventorySection, s)
 
 		// Verbs
-		for (i in verbRects.indices) {
+		for (n in verbRects.indices) {
+			val i = verbOrder.getOrNull(n) ?: continue
 			val (color, shadow) = when {
 				pressedVerb == i -> s.tileColorPressed to s.tileShadowPressed
 				st.verbActive[i] -> s.tileColorActive to s.tileShadowActive
 				else -> s.tileColor to s.tileShadow
 			}
-			tile(canvas, verbRects[i], s)
+			tile(canvas, verbRects[n], s)
 			text.textSize = u(s.fontSize)
 			text.color = color
 			val font = if (s.verbGameFont) verbTexts[st.verbIds[i]] else null
 			if (font != null)
-				drawFontText(canvas, font, verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth), u(s.fontSize) * 0.8f * s.gameFontScale, color, shadow)
+				drawFontText(canvas, font, verbRects[n], u(s.spaceMd) + u(s.tileBorderWidth), u(s.fontSize) * 0.8f * s.gameFontScale, color, shadow)
 			else
-				drawFitted(canvas, st.verbNames[i], verbRects[i], u(s.spaceMd) + u(s.tileBorderWidth), shadow)
+				drawFitted(canvas, st.verbNames[i], verbRects[n], u(s.spaceMd) + u(s.tileBorderWidth), shadow)
+		}
+
+		if (textMode) {
+			drawTextItems(canvas, s, st)
+			return
 		}
 
 		// Items, clipped to their box
@@ -976,9 +1091,12 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 				downX = e.x
 				downY = e.y
 				downScroll = scroll
-				pressedVerb = verbRects.indexOfFirst { it.contains(e.x, e.y) }
+				pressedVerb = verbRects.indexOfFirst { it.contains(e.x, e.y) }.let { verbOrder.getOrElse(it) { -1 } }
 				pressedArrow = arrowRects.indexOfFirst { it.contains(e.x, e.y) }
-				if (listRect.contains(e.x, e.y)) {
+				if (textMode && listRect.contains(e.x, e.y)) {
+					val r = RectF()
+					pressedVerb = textItemVerbs.indices.firstOrNull { textTileRect(it, r).contains(e.x, e.y) }?.let { textItemVerbs[it] } ?: -1
+				} else if (listRect.contains(e.x, e.y)) {
 					val r = RectF()
 					pressedItem = gridItems.indices.firstOrNull { tileRect(it, r).contains(e.x, e.y) }?.let { gridItems[it] } ?: -1
 				}
@@ -994,6 +1112,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 					dragging = true
 					handler.removeCallbacks(longPress)
 					pressedItem = -1
+					pressedVerb = -1
 				}
 				if (dragging) {
 					scroll = (downScroll - (e.y - downY)).coerceIn(0f, maxScroll())
@@ -1010,7 +1129,9 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			MotionEvent.ACTION_UP -> {
 				handler.removeCallbacks(longPress)
 				if (!dragging && !longPressed) {
-					if (pressedArrow >= 0)
+					if (pressedArrow >= 0 && textMode)
+						textArrow(pressedArrow)
+					else if (pressedArrow >= 0)
 						scrollBy(if (pressedArrow == 0) -1 else 1)
 					else
 						fire(right = false)
