@@ -131,7 +131,7 @@ public abstract class ScummVM implements SurfaceHolder.Callback,
 	abstract protected void duoInterface(int mode, String game, String sentence, int[] verbIds, String[] verbNames,
 	                                     boolean[] verbActive, int[] itemObjects, int character);
 	/** @noinspection unused */ @Keep
-	abstract protected void duoInterfaceItems(int[] pixels, int width, int height, int cells);
+	abstract protected void duoInterfaceItems(int[] pixels, int width, int height, int cells, boolean side);
 	/** @noinspection unused */ @Keep
 	abstract protected void showOnScreenControls(int enableMask);
 	/** @noinspection unused */ @Keep

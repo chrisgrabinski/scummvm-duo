@@ -1047,7 +1047,7 @@ public class ScummVMActivity extends Activity {
 		}
 
 		@Override
-		protected void duoInterfaceItems(int[] pixels, int width, int height, int cells) {
+		protected void duoInterfaceItems(int[] pixels, int width, int height, int cells, final boolean side) {
 			final LowerDisplay lower = _lowerDisplay;
 			if (lower == null || width <= 0 || height <= 0)
 				return;
@@ -1056,7 +1056,10 @@ public class ScummVMActivity extends Activity {
 				bitmaps.add(android.graphics.Bitmap.createBitmap(pixels, i * width * height, width, width, height, android.graphics.Bitmap.Config.ARGB_8888));
 			runOnUiThread(new Runnable() {
 				public void run() {
-					lower.setInterfaceItems(bitmaps);
+					if (side)
+						lower.setInterfaceSideItems(bitmaps);
+					else
+						lower.setInterfaceItems(bitmaps);
 				}
 			});
 		}

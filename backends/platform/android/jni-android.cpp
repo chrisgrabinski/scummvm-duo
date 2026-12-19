@@ -898,7 +898,7 @@ void JNI::create(JNIEnv *env, jobject self, jobject asset_manager,
 	FIND_METHOD(, duoMenuShow, "(Ljava/lang/String;ZZI[I[Ljava/lang/String;[Ljava/lang/String;[Z[I[ILjava/lang/String;)Z");
 	FIND_METHOD(, duoMenuHide, "()V");
 	FIND_METHOD(, duoInterface, "(ILjava/lang/String;Ljava/lang/String;[I[Ljava/lang/String;[Z[II)V");
-	FIND_METHOD(, duoInterfaceItems, "([IIII)V");
+	FIND_METHOD(, duoInterfaceItems, "([IIIIZ)V");
 	FIND_METHOD(, showOnScreenControls, "(I)V");
 	FIND_METHOD(, setTouchMode, "(I)V");
 	FIND_METHOD(, getTouchMode, "()I");

@@ -779,6 +779,12 @@ public:
 	virtual void setLowerInterfaceItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) {}
 
 	/**
+	 * Like setLowerInterfaceItems(), for the image verbs shown with the items
+	 * (LowerInterface::itemObjects -n), in their own size.
+	 */
+	virtual void setLowerInterfaceSideItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) {}
+
+	/**
 	 * Determine whether the backend supports the specified feature.
 	 */
 	virtual bool hasFeature(Feature f) { return false; }

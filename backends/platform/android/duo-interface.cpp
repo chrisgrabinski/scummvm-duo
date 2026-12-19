@@ -46,7 +46,7 @@ void OSystem_Android::setLowerInterface(const LowerInterface &lowerInterface) {
 	JNI::duoInterface(lowerInterface.mode, lowerInterface.game, lowerInterface.sentence, ids, names, active, lowerInterface.itemObjects, lowerInterface.character);
 }
 
-void OSystem_Android::setLowerInterfaceItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) {
+static void sendLowerInterfaceItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell, bool side) {
 	if (!image || pitch <= 0 || cell.isEmpty())
 		return;
 	const int cells = image->w / pitch;
@@ -64,7 +64,15 @@ void OSystem_Android::setLowerInterfaceItems(const Graphics::Surface *image, int
 			}
 		}
 	}
-	JNI::duoInterfaceItems(pixels, w, h, cells);
+	JNI::duoInterfaceItems(pixels, w, h, cells, side);
+}
+
+void OSystem_Android::setLowerInterfaceItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) {
+	sendLowerInterfaceItems(image, pitch, cell, false);
+}
+
+void OSystem_Android::setLowerInterfaceSideItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell) {
+	sendLowerInterfaceItems(image, pitch, cell, true);
 }
 
 void JNI::duoInterface(int mode, const Common::String &gameId, const Common::U32String &sentenceText, const Common::Array<int> &verbIds,
@@ -106,11 +114,11 @@ void JNI::duoInterface(int mode, const Common::String &gameId, const Common::U32
 	env->DeleteLocalRef(stringClass);
 }
 
-void JNI::duoInterfaceItems(const Common::Array<uint32> &pixels, int width, int height, int cells) {
+void JNI::duoInterfaceItems(const Common::Array<uint32> &pixels, int width, int height, int cells, bool side) {
 	JNIEnv *env = JNI::getEnv();
 	jintArray array = env->NewIntArray(pixels.size());
 	env->SetIntArrayRegion(array, 0, pixels.size(), (const jint *)pixels.data());
-	env->CallVoidMethod(_jobj, _MID_duoInterfaceItems, array, width, height, cells);
+	env->CallVoidMethod(_jobj, _MID_duoInterfaceItems, array, width, height, cells, (jboolean)side);
 	if (env->ExceptionCheck()) {
 		LOGE("Error trying to send the lower screen's items");
 		env->ExceptionDescribe();

@@ -47,6 +47,7 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 	// The game's interface drawn in its own style, and its items; shown again when the presentation is recreated
 	private app.scummvmduo.frontend.LowerInterfaceState _interfaceState;
 	private java.util.List<android.graphics.Bitmap> _interfaceItems = java.util.Collections.emptyList();
+	private java.util.List<android.graphics.Bitmap> _interfaceSideItems = java.util.Collections.emptyList();
 
 	LowerDisplay(Activity activity, ScummVM scummvm, MainSurfaceSize mainSize) {
 		_activity = activity;
@@ -93,6 +94,7 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			_presentation.show();
 			_showing = true;
 			_presentation.lowerInterface().setItems(_interfaceItems);
+			_presentation.lowerInterface().setSideItems(_interfaceSideItems);
 			_presentation.lowerInterface().setState(_interfaceState);
 			if (_menuState != null)
 				_presentation.menu().show(_menuState);
@@ -137,6 +139,12 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 		_interfaceItems = items;
 		if (_presentation != null)
 			_presentation.lowerInterface().setItems(items);
+	}
+
+	void setInterfaceSideItems(java.util.List<android.graphics.Bitmap> items) {
+		_interfaceSideItems = items;
+		if (_presentation != null)
+			_presentation.lowerInterface().setSideItems(items);
 	}
 
 	/** A key event while the menu is open: true when the menu took it. */

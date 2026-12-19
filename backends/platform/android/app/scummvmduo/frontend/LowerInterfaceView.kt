@@ -262,6 +262,22 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		invalidate()
 	}
 
+	/** The pictures of the image verbs shown with the items (object -n), in their own size. */
+	private var sidePictures: List<Bitmap> = emptyList()
+
+	fun setSideItems(bitmaps: List<Bitmap>) {
+		sidePictures = bitmaps
+		invalidate()
+	}
+
+	/** Item [item]'s picture: an image verb's from the side pictures, by its place among them. */
+	private fun pictureOf(item: Int): Bitmap? {
+		val objects = state?.itemObjects ?: return pictures.getOrNull(item + 1)
+		if ((objects.getOrNull(item) ?: 0) >= 0)
+			return pictures.getOrNull(item + 1)
+		return sidePictures.getOrNull((0 until item).count { objects[it] < 0 })
+	}
+
 	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
 		layoutParts()
 	}
@@ -403,7 +419,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 				continue
 			tile(canvas, r, s)
 			val item = gridItems.getOrNull(i) ?: continue
-			val picture = pictures.getOrNull(item + 1) ?: continue
+			val picture = pictureOf(item) ?: continue
 			drawPicture(canvas, picture, r, u(s.spaceSm) + u(s.tileBorderWidth), pressedItem == item)
 		}
 		canvas.restore()
@@ -412,7 +428,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		for (k in sideRects.indices) {
 			tile(canvas, sideRects[k], s)
 			val item = sideItems.getOrNull(k) ?: continue
-			val picture = pictures.getOrNull(item + 1) ?: continue
+			val picture = pictureOf(item) ?: continue
 			drawPicture(canvas, picture, sideRects[k], u(s.spaceSm) + u(s.tileBorderWidth), pressedItem == item)
 		}
 

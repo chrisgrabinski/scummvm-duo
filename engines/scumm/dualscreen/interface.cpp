@@ -602,7 +602,10 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 		}
 	}
 
-	// The side verbs' own images, after the items (drawing sets their rectangles: kept as they were)
+	// The side verbs' own images, in their own size (drawing sets their rectangles: kept as they
+	// were). Cut to the item cell in the image above, sent whole with setLowerInterfaceSideItems().
+	Common::Array<Common::Array<byte> > sidePixels(sides);
+	int sideW = 0, sideH = 0;
 	for (int k = 0; k < sides; k++) {
 		const int slot = getVerbSlot(_splitSideVerbs[k], 0);
 		if (!slot)
@@ -610,8 +613,14 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 		memset(buffer.data(), 0, buffer.size());
 		const VerbSlot savedSide = _verbs[slot];
 		drawVerbBitmap(slot, 0, vs.topline);
+		const int w = MIN<int>(_verbs[slot].curRect.width(), vs.w), h = MIN<int>(_verbs[slot].curRect.height(), vs.h);
 		_verbs[slot] = savedSide;
 		const byte *pixels = &buffer[vs.xstart];
+		sideW = MAX(sideW, w);
+		sideH = MAX(sideH, h);
+		sidePixels[k].resize(vs.w * vs.h);
+		for (int y = 0; y < vs.h; y++)
+			memcpy(&sidePixels[k][y * vs.w], pixels + y * vs.pitch, vs.w);
 		const int x0 = (icons.size() + k) * kSplitItemPitch;
 		for (int y = 0; y < inv.h && y < vs.h; y++) {
 			const byte *src = pixels + y * vs.pitch;
@@ -642,6 +651,21 @@ void ScummEngine::renderSplitScreenItems(const SplitInventory &inv) {
 	if (dualScreenGame(_game).customInterface)
 		g_system->setLowerInterfaceItems(&image, kSplitItemPitch, Common::Rect(inv.left, inv.top, inv.right, inv.bottom));
 	image.free();
+
+	if (dualScreenGame(_game).customInterface && sides && sideW > 0 && sideH > 0) {
+		Graphics::Surface sideImage;
+		sideImage.create(sides * sideW, sideH, format);
+		for (int k = 0; k < sides; k++) {
+			for (int y = 0; y < sideH; y++) {
+				for (int x = 0; x < sideW; x++) {
+					const byte c = sidePixels[k].empty() ? 0 : sidePixels[k][y * vs.w + x];
+					sideImage.setPixel(k * sideW + x, y, format.ARGBToColor(255, _currentPalette[c * 3], _currentPalette[c * 3 + 1], _currentPalette[c * 3 + 2]));
+				}
+			}
+		}
+		g_system->setLowerInterfaceSideItems(&sideImage, sideW, Common::Rect(sideW, sideH));
+		sideImage.free();
+	}
 }
 
 // Has the game scroll its slots to the item and then click its slot, as a tap on it would
