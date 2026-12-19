@@ -285,11 +285,16 @@ private:
 						}
 					}
 				}
+				// As many rows as the extra verbs need (more than kMaxColumns of them would
+				// overflow colW)
 				for (uint i = 0; i < block.idx.size(); i++) {
-					if (block.colOf[i] < 0)
-						block.colOf[i] = -1 - block.colOf[i];
+					if (block.colOf[i] < 0) {
+						const int n = -1 - block.colOf[i];
+						block.colOf[i] = n % kMaxColumns;
+						block.rowOf[i] = block.rows + n / kMaxColumns;
+					}
 				}
-				block.rows++;
+				block.rows += (next + kMaxColumns - 1) / kMaxColumns;
 				cols = kMaxColumns;
 			}
 

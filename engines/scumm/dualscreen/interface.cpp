@@ -857,7 +857,9 @@ void ScummEngine::updateSplitScreenElements() {
 		elements.push_back(e);
 	}
 
-	if (!classic || (_userState & USERSTATE_IFACE_VERBS)) {
+	// kSplitStyleText: the app draws verbs and items (OSystem::LowerInterface), only the sentence
+	// is reported
+	if (!textStyle && (!classic || (_userState & USERSTATE_IFACE_VERBS))) {
 		for (int i = 1; i < _numVerbs; i++) {
 			const VerbSlot &v = _verbs[i];
 			if (!v.verbid || v.saveid || !v.curmode)
