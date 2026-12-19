@@ -1,101 +1,74 @@
-# Custom bottom-screen interfaces (plan)
+# Custom bottom-screen interfaces
 
-Status: plan, not built. Pilot: Indiana Jones and the Last Crusade (VGA, `indy3`).
+The bottom screen of most SCUMM games is drawn by the app in a style made for the game,
+instead of showing the game's own interface pixels. The game says what it offers
+(sentence, verbs, items, answers), the app draws it from a layout file, and taps go back
+as meanings ("verb 7", "item 3"), not positions. The game's own scripts do the rest.
 
-Today the bottom screen shows the game's own interface: the rows of the game screen
-below the scene, cut into pieces and scaled (see DESIGN.md, "Backend"). A custom
-interface instead draws its own buttons, in its own fonts and colours, from what the
-game says is on offer, and sends taps back as meanings ("verb 7"), not positions.
+Games: Fate of Atlantis, Monkey Island 1 (CD and floppy) and 2, Day of the Tentacle,
+Indiana Jones and the Last Crusade, Zak McKracken (versions 2 and FM Towns), Maniac
+Mansion (version 2). Which game does what is in `engines/scumm/dualscreen/games.cpp`.
 
-## What the game reports
+## What the engine reports
 
-The SCUMM engine already holds everything an interface needs, in its verb slots
-(`VerbSlot`, `engines/scumm/verbs.h`) and object tables:
+`ScummEngine::updateLowerInterface()` (`engines/scumm/dualscreen/interface.cpp`) builds an
+`OSystem::LowerInterface` once per frame and sends it when it changes:
 
-| Part | Where it comes from | Per entry |
-|---|---|---|
-| Verbs | verb slots of type text | number (`verbid`), name (the game's own text, so translated versions work), state: shown, dimmed, hidden, highlighted |
-| Sentence line | the sentence the game builds ("Walk to ticket taker") | text |
-| Inventory | Indy3, Loom, Zak, Maniac: text entries (most likely verb slots too, in their own colour; confirmed with a dump, see "Pilot"). DOTT, Monkey Island 1/2, Fate of Atlantis: item pictures, as the bottom screen already draws them | number (object), name, picture if any; scroll arrows |
-| Dialogue | the lines that replace the verbs during a conversation (verb slots with text) | number, text |
-| Mode | normal, dialogue, or nothing to show (cutscene, fight, map) | |
+| Field | Content |
+|---|---|
+| `mode` | `kModeBlank` (cutscenes: black), `kModePlay`, `kModeTalk` (a conversation) |
+| `game` | the layout's name (the game id, or `TextInterface::layout`) |
+| `sentence` | the sentence line (verb 100; versions 1 and 2: the engine's sentence buffer) |
+| `verbs` | Play: the verbs, in the game's order; then text items; then the game's two item arrows with empty names. Talk: the answers top to bottom, then the game's two arrows (empty names, up first, `active` when shown) |
+| `items`, `itemObjects` | games with item pictures: how many, and their objects (the pictures come with `setLowerInterfaceItems()`) |
+| `character` | the actor played (`VAR_EGO`), for layouts per character (DOTT) |
 
-`engines/scumm/dualscreen/` builds this as a small description each frame and passes it
-on only when it changes (as the split-screen elements are today), through a new
-`OSystem` call to the Android backend and on to the app over JNI.
+The texts are also sent drawn in the game's own font (`setLowerInterfaceTexts()`): one
+image row per word, the app flows them in its tiles.
 
-## Who draws it
+What counts as what (found with verb dumps on the Duo):
 
-The app, on the bottom display, in the same window that already shows the in-game
-menu (`LowerDisplay`, Kotlin + Compose). Text is drawn by Android: sharp at any size, in
-any font. Fonts with a licence that allows bundling (e.g. OFL: Merriweather, Inter) go
-into the app.
+- The sentence line is verb 100. Answers are verbs 120 and up (on the sentence row too);
+  Indy3's travel destinations are 90-92 and are shown as answers.
+- Conversation arrows are image verbs, or text verbs drawn only with arrow glyphs (MI1's
+  sword fights: verb 110), up or down by where they sit.
+- Games with text items (`kSplitStyleText`, `TextInterface`): item slots and arrows are
+  verb numbers per game (Indy3 and MI1 floppy 101-106 and 107/108, Zak FM Towns 101-110 and
+  115/116). From version 3 the engine sends the whole inventory instead (ids 1001 and up)
+  when every shown slot is an inventory item; a tap on an item the slots don't show clicks
+  the game's arrows until they do, then clicks its slot (`processTextTap`). Versions 1 and
+  2 build the inventory in the engine: all items as 1001 and up, a tap runs the game's
+  inventory click.
 
 ## Taps
 
-A tap on a button sends its meaning back to ScummVM as an event: "verb N clicked",
-"inventory object N clicked", "dialogue line N clicked", "scroll up/down". The engine
-runs the game's own input script for it, exactly as when that verb is clicked in the
-game's own interface (`runInputScript(kVerbClickArea, verb, button)`, as the bottom
-screen already does for Fate of Atlantis and DOTT). So nothing depends on where a button
-sits, and a long press is the right button as today.
+The app sends `EVENT_LOWER_SCREEN_TOUCH` with `kLowerInterfaceTapVerb` or
+`kLowerInterfaceTapItem` (+1 for a long press, the right button) and the number.
+`handleLowerInterfaceTap()` runs the game's input script for it, as a click on that verb
+or item in the game's own interface would.
 
 ## Layout files
 
-One file per game, `dists/android/duo/layouts/<gameid>.json`, read by the app:
+`dists/android/res/raw/duo_layout_<name>.json`, listed in `LowerInterfaceView.kt`. Lengths
+are CSS px of an 800 x 600 screen, scaled to the bottom screen. A layout may name a `base`
+and give only what differs.
 
-```json
-{
-  "game": "indy3",
-  "theme": { "font": "Merriweather", "text": "#c8c0a0", "button": "#4a4234", "edge": "#1a1810" },
-  "verbs": {
-    "grid": { "columns": 4 },
-    "order": [ "push", "open", "walk", "use", "pull", "close", "pickup", "turnon",
-               "give", "look", "whatis", "turnoff", { "verb": "talk", "span": 2 }, { "verb": "travel", "span": 2 } ],
-    "ids": { "push": 1, "open": 2, "walk": 3 }
-  },
-  "inventory": { "style": "text-list", "columns": 2, "arrows": true },
-  "dialogue": { "style": "lines" }
-}
-```
+| Key | Meaning |
+|---|---|
+| `space-sm`, `space-md`, `font-size`, `icon-size`, `tile-min-width` | sizes |
+| `surface`, `section-border-*`, `tile-bg`, `tile-border-*`, `tile-color`, `tile-color-active`, `tile-color-hover`, `tile-shadow-color*`, `action-color`, `item-color` | colours (`transparent` allowed) |
+| `action-font` `game`, `action-font-pixel` | the sentence in the game's font, at a fixed whole multiple |
+| `talk-font-step` | answers (and text items) this many scale steps from the verbs' size |
+| `verbs.columns`, `verbs.weight`, `verbs.font` `game`, `verbs.font-scale`, `verbs.hide` | the verb grid; `hide` lists verb numbers not shown |
+| `inventory.weight`, `inventory.columns`, `inventory.tile-aspect` | the item area |
+| `inventory.side` | items shown apart next to the arrows (DOTT's faces: image verbs sent as negative numbers) |
+| `inventory.text-items` | `[first, last]`: these verbs (and all from 1001) are items as text tiles, which grow with their text |
+| `characters` | per actor number, overrides of the rest |
 
-(The numbers in `ids` are examples: the real ones come from the dump.) The order and
-sizes come from the mockup; the names shown are the game's own. A verb the file doesn't
-know, or a mode it has no style for, makes the bottom screen fall back to today's view for
-as long as it lasts, so a game always stays playable.
+`files/duo-interface.txt` on the device holds the last state the app got (readable over
+adb), for writing a new layout.
 
-## Indy3: what the design has to cover
+## Not covered
 
-- Normal play: the sentence line, 14 verbs (Push, Pull, Give, Open, Close, Look, Walk to,
-  Pick up, What is, Use, Turn on, Turn off, Talk, Travel; Talk and Travel are often dimmed),
-  the inventory (text, two columns, a few entries at a time, with arrows).
-- Conversations: three to five lines of text in place of the verbs.
-- Things with no interface below: cutscenes, the boxing matches (keys or the top screen),
-  the travel map, the Grail diary pages, the IQ points screen. The bottom screen shows
-  nothing there (or, later, something of our own, such as a map).
-
-## Pilot steps
-
-1. Dump: a debug option that logs every verb slot (number, name, colour, state, place)
-   when it changes. A short session on the Duo gives Indy3's verb, inventory and
-   dialogue numbers.
-2. Engine side: build the description, `OSystem::setLowerInterface()` (Android only;
-   other backends ignore it), event for taps.
-3. App side: read `indy3.json`, draw it in the lower window, send taps.
-4. Fallback to today's view for anything the file doesn't cover; a setting per game to
-   turn the custom interface off.
-5. Screenshot checks with the saves (`devtools/duo/screenshots.sh`) before and after.
-
-Then the games with pictures (DOTT, Monkey Island, Fate of Atlantis), where the inventory
-style is a grid of the pictures the bottom screen already makes.
-
-## Decisions for Chris
-
-1. Layout files: written by Claude from your mockups at first, later edited by you? Or
-   only from mockups?
-2. Button labels: the game's own text (works for every language version), or your own
-   labels per game (English only unless translated)?
-3. Inventory: like the game (a few entries, arrows), or all items at once in a scrolling
-   list (as the bottom screen already does with pictures in DOTT)?
-4. A tapped verb: highlighted until the action is done (as in the game), or only shown in
-   the sentence line?
+Games without an entry keep the old bottom screen (the game's pixels, cut and scaled).
+Sam & Max and The Curse of Monkey Island have their own ways (see DESIGN.md).
