@@ -1,17 +1,14 @@
 {
-  "comment": "The Secret of Monkey Island (CD, drawn items): the Fate of Atlantis design with Chris's colour override (2026-12-18). Only what differs from the base; colours as in the CSS (transparent allowed).",
+  "comment": "The Secret of Monkey Island (CD, drawn items): the Fate of Atlantis design with Chris's colour override (2026-12-18, colours updated 2026-12-19). Only what differs from the base; colours as in the CSS (transparent allowed). Pressed: halfway between tile-color and tile-color-active; one shadow for all states.",
   "base": "atlantis",
   "surface": "#000000",
   "section-border-color": "#000000",
   "action-color": "#a848a8",
   "tile-border-width": 0,
-  "tile-bg": "#110011",
+  "tile-bg": "#100010",
   "tile-border-light": "transparent",
   "tile-border-shadow": "transparent",
-  "tile-color": "#843084",
-  "tile-color-active": "#ff58ff",
-  "tile-color-hover": "#d850d8",
-  "tile-shadow-color": "#280428",
-  "tile-shadow-color-hover": "#3c083c",
-  "tile-shadow-color-active": "#4c0a4c"
+  "tile-color": "#7f287f",
+  "tile-color-active": "#df4fdf",
+  "tile-shadow-color": "#4f004f"
 }
