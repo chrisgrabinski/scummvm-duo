@@ -1188,10 +1188,18 @@ void ScummEngine::sendLowerInterfaceTexts(int sentenceSlot, const Common::Array<
 	}
 
 	// The sentence alone (Monkey Island 2's coffin boat: "Row to"): the app sizes the font by
-	// the rows the verbs' letters use, so a stand-in for them with a capital and a descender
-	// (id 0, no verb), or the sentence's own letters would make it larger
+	// the rows the verbs' letters use, so a stand-in for them in the font of a hidden verb (the
+	// sentence's can be smaller), with a capital and a descender (id 0, no verb)
 	if (verbSlots.empty() && sentenceSlot > 0) {
-		slots.push_back(sentenceSlot);
+		int standIn = sentenceSlot;
+		for (int i = 1; i < _numVerbs; i++) {
+			const VerbSlot &v = _verbs[i];
+			if (i != sentenceSlot && v.verbid && !v.saveid && v.type != kImageVerbType && getResourceAddress(rtVerb, i)) {
+				standIn = i;
+				break;
+			}
+		}
+		slots.push_back(standIn);
 		lines.push_back("Pg");
 		ids.push_back(0);
 	}
