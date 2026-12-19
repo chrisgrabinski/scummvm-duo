@@ -157,6 +157,11 @@ void AndroidMixerManagerImpl::initStream() {
 		// Let's stick to Oboe's default of Medium quality resampling
 	}
 
+	// ScummVM Duo: no MMAP streams. On the Retroid Pocket Duo (Android 13+), stopping one aborts
+	// in AAudio (ubsan mul-overflow in IsochronousClockModel::convertPositionToTime, from
+	// requestStop), after an audio glitch in Monkey Island; the legacy low-latency path is fine
+	oboe::OboeExtensions::setMMapEnabled(false);
+
 	oboe::Result result = builder.openStream(stream);
 	if (result != oboe::Result::OK) {
 		// Calling log_assert allows us to get the error message reported through Google
