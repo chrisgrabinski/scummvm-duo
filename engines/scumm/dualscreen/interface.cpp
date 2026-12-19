@@ -795,6 +795,32 @@ void ScummEngine_v6::handleLowerScreenTouch(Common::Point p, int what) {
 void ScummEngine::updateSplitScreenElements() {
 	if (!g_system->getFeatureState(OSystem::kFeatureSplitScreen))
 		return;
+	// TEMPORARY (classic interfaces): every verb slot, and the inventory of versions 1-2, into
+	// files/verbs-<game>.txt when it changes
+	if (_game.id == GID_INDY3 || _game.id == GID_ZAK || _game.id == GID_MANIAC || (_game.id == GID_MONKEY && !(_game.features & GF_AUDIOTRACKS))) {
+		static Common::String last;
+		Common::String out = Common::String::format("game %s v%d platform %d ego %d topline %d userput %d\n", _game.gameid, _game.version, (int)_game.platform, (int)VAR(VAR_EGO), _virtscr[kVerbVirtScreen].topline, (int)_userPut);
+		for (int i = 1; i < _numVerbs; i++) {
+			const VerbSlot &v = _verbs[i];
+			if (!v.verbid)
+				continue;
+			out += Common::String::format("slot %d id %d type %d mode %d save %d charset %d color %d hi %d dim %d rect %d,%d-%d,%d [%s]\n", i, v.verbid, v.type, v.curmode, v.saveid, v.charset_nr, v.color, v.hicolor, v.dimcolor, v.curRect.left, v.curRect.top, v.curRect.right, v.curRect.bottom, v.type == kImageVerbType ? "" : lowerInterfaceBytes(i).c_str());
+		}
+		if (_game.version <= 2) {
+			for (int k = 1; k <= getInventoryCount(VAR(VAR_EGO)); k++) {
+				const int obj = findInventory(VAR(VAR_EGO), k);
+				const byte *name = obj ? getObjOrActorName(obj) : nullptr;
+				out += Common::String::format("inv %d obj %d [%s]\n", k, obj, name ? (const char *)name : "");
+			}
+		}
+		if (out != last) {
+			last = out;
+			Common::DumpFile f;
+			if (f.open(Common::Path(Common::String::format("/sdcard/Android/data/app.scummvmduo/files/verbs-%s.txt", _game.gameid)), true))
+				f.writeString(out);
+		}
+	}
+
 	const DualScreenGame &game = dualScreenGame(_game);
 	if (game.style == kSplitStyleNone)
 		return;
@@ -920,6 +946,7 @@ void ScummEngine::updateSplitScreenElements() {
 
 	if (game.customInterface)
 		updateLowerInterface(itemsShown);
+
 
 	if (_splitScreenElementsSent && elements == _splitScreenElements)
 		return;
