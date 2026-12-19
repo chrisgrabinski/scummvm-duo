@@ -70,6 +70,10 @@ jobs:
           command -v ccache >/dev/null || (apt-get update -qq && apt-get install -y -qq ccache >/dev/null) || true
           T="${ANDROID_TOOLCHAIN:-$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64}"
           echo "ANDROID_TOOLCHAIN=$T" >> "$GITHUB_ENV"
+          # Where the Gradle cache step looks: the image keeps Gradle's files elsewhere, so
+          # nothing was cached ("Path(s) ... do(es) not exist", 2026-12-19)
+          echo "Gradle home was: ${GRADLE_USER_HOME:-unset}"
+          echo "GRADLE_USER_HOME=$HOME/.gradle" >> "$GITHUB_ENV"
           if command -v ccache >/dev/null; then
             echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
             echo "CCACHE_MAXSIZE=2G" >> "$GITHUB_ENV"
