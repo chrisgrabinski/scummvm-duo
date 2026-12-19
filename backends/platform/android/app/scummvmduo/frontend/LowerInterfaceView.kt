@@ -372,8 +372,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	}
 
 	/** A text in the game's font flowing in [r] like any text: left-aligned, wrapped at its width. */
-	private fun drawFontFlow(canvas: Canvas, t: FontText, r: RectF, padding: Float, size: Float, color: Int, shadow: Int) {
-		val k = fontScale(size).toFloat()
+	private fun drawFontFlow(canvas: Canvas, t: FontText, r: RectF, padding: Float, k: Float, color: Int, shadow: Int) {
 		val lines = wrapWords(t, (r.width() - 2 * padding) / k)
 		val lineH = t.words.maxOf { it.height }
 		val textH = (lines.size * lineH + (lines.size - 1) * lineGap()) * k
@@ -560,7 +559,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		// Each answer's tile is a verb tile, or taller for the lines its text flows to
 		val pad = talkPadding(s)
 		val flowW = talkListRect.width() - 2 * pad
-		val k = fontScale(u(s.fontSize) * 0.8f * s.gameFontScale)
+		val k = talkScale(s)
 		talkHeights = talkLines.map { v ->
 			val font = if (gameFont) verbTexts[st.verbIds[v]] else null
 			val textH = if (font != null) wrapWords(font, flowW / k).size.let { n -> (n * font.words.maxOf { it.height } + (n - 1) * lineGap()) * k.toFloat() }
@@ -607,6 +606,9 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	/** The room around an answer's text in its tile: twice the larger spacing. */
 	private fun talkPadding(s: LowerInterfaceStyle) = 2 * u(s.spaceMd) + u(s.tileBorderWidth)
 
+	/** Answers in the game's font: one step (a whole multiple of its pixels) under the verbs. */
+	private fun talkScale(s: LowerInterfaceStyle) = max(1, fontScale(u(s.fontSize) * 0.8f * s.gameFontScale) - 1)
+
 	private fun drawTalk(canvas: Canvas, s: LowerInterfaceStyle, st: LowerInterfaceState) {
 		section(canvas, talkSection, s)
 		canvas.save()
@@ -627,7 +629,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			text.color = color
 			val font = if (s.verbGameFont) verbTexts[st.verbIds[v]] else null
 			if (font != null)
-				drawFontFlow(canvas, font, r, talkPadding(s), u(s.fontSize) * 0.8f * s.gameFontScale, color, shadow)
+				drawFontFlow(canvas, font, r, talkPadding(s), talkScale(s).toFloat(), color, shadow)
 			else
 				drawFlow(canvas, st.verbNames[v], r, talkPadding(s), color, shadow)
 		}
