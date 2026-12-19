@@ -1095,7 +1095,8 @@ Common::String ScummEngine::lowerInterfaceBytes(int slot) {
 	Common::String text;
 	const byte *bufEnd = buf + sizeof(buf);
 	for (const byte *b = buf; b < bufEnd && *b; b++) {
-		if (*b == 0xFF && b + 1 < bufEnd && b[1]) {
+		// Up to version 6, 0xFE starts a control code as well (drawString)
+		if ((*b == 0xFF || (*b == 0xFE && _game.version <= 6)) && b + 1 < bufEnd && b[1]) {
 			const byte code = *++b;
 			if (code == 1)
 				text += '\n';
