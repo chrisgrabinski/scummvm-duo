@@ -201,7 +201,28 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 
 	val isActive: Boolean get() = visibility == VISIBLE
 
+	/** The last play state, written to files/duo-interface.txt (readable over adb) for new layouts. */
+	private fun dump(next: LowerInterfaceState) {
+		try {
+			val dir = context.getExternalFilesDir(null) ?: return
+			val text = buildString {
+				append("game ${next.game} character ${next.character} items ${next.items}\n")
+				append("sentence ${next.sentence}\n")
+				for (i in next.verbIds.indices) {
+					val name = next.verbNames[i]
+					append("verb ${next.verbIds[i]} \"$name\" ")
+					append(name.map { "%04x".format(it.code) }.joinToString(" "))
+					append(if (next.verbActive[i]) " active\n" else "\n")
+				}
+			}
+			java.io.File(dir, "duo-interface.txt").writeText(text)
+		} catch (e: Exception) {
+		}
+	}
+
 	fun setState(next: LowerInterfaceState?) {
+		if (next != null && next.mode == LowerInterfaceState.MODE_PLAY)
+			dump(next)
 		val key = next?.let { "${it.game}#${it.character}" }
 		if (next != null && next.game.isNotEmpty() && key != styleGame) {
 			styleGame = key
