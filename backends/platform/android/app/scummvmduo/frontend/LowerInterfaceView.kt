@@ -538,9 +538,9 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			for (k in 0 until s.sideSlots)
 				sideRects.add(RectF(sx, iy + k * (sh + gap), sx + tileW, iy + k * (sh + gap) + sh))
 		}
-		// A conversation: one section under the sentence line, a column of answer tiles as high
-		// as a verb tile, and the arrows at the right
-		talkSection.set(0f, verbSection.top, w, h)
+		// A conversation: one section over the whole screen (no sentence line), a column of
+		// answer tiles as high as a verb tile, and the arrows at the right
+		talkSection.set(0f, 0f, w, h)
 		val ty = talkSection.top + inset
 		val th = talkSection.height() - 2 * inset
 		val tArrowH = (th - gap) / 2
@@ -696,6 +696,12 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		if (st.mode != LowerInterfaceState.MODE_PLAY && st.mode != LowerInterfaceState.MODE_TALK)
 			return
 
+		// A conversation has no sentence line
+		if (st.mode == LowerInterfaceState.MODE_TALK) {
+			drawTalk(canvas, s, st)
+			return
+		}
+
 		// The sentence line
 		text.textSize = u(s.actionFontSize)
 		text.color = s.actionColor
@@ -708,10 +714,6 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		// No verbs: only the sentence line (Monkey Island 2's coffin boat: "Row to")
 		if (st.verbIds.isEmpty())
 			return
-		if (st.mode == LowerInterfaceState.MODE_TALK) {
-			drawTalk(canvas, s, st)
-			return
-		}
 
 		section(canvas, verbSection, s)
 		section(canvas, inventorySection, s)
