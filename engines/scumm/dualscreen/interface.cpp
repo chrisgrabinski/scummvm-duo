@@ -793,13 +793,11 @@ void ScummEngine_v6::handleLowerScreenTouch(Common::Point p, int what) {
 }
 
 void ScummEngine::updateSplitScreenElements() {
-	if (!g_system->getFeatureState(OSystem::kFeatureSplitScreen))
-		return;
 	// TEMPORARY (classic interfaces): every verb slot, and the inventory of versions 1-2, into
 	// files/verbs-<game>.txt when it changes
-	if (_game.id == GID_INDY3 || _game.id == GID_ZAK || _game.id == GID_MANIAC || (_game.id == GID_MONKEY && !(_game.features & GF_AUDIOTRACKS))) {
+	if (_game.id == GID_INDY3 || _game.id == GID_ZAK || _game.id == GID_MANIAC || _game.id == GID_MONKEY_VGA || _game.id == GID_MONKEY_EGA) {
 		static Common::String last;
-		Common::String out = Common::String::format("game %s v%d platform %d ego %d topline %d userput %d\n", _game.gameid, _game.version, (int)_game.platform, (int)VAR(VAR_EGO), _virtscr[kVerbVirtScreen].topline, (int)_userPut);
+		Common::String out = Common::String::format("game %s v%d platform %d split %d ego %d topline %d userput %d\n", _game.gameid, _game.version, (int)_game.platform, (int)g_system->getFeatureState(OSystem::kFeatureSplitScreen), (int)VAR(VAR_EGO), _virtscr[kVerbVirtScreen].topline, (int)_userPut);
 		for (int i = 1; i < _numVerbs; i++) {
 			const VerbSlot &v = _verbs[i];
 			if (!v.verbid)
@@ -821,6 +819,8 @@ void ScummEngine::updateSplitScreenElements() {
 		}
 	}
 
+	if (!g_system->getFeatureState(OSystem::kFeatureSplitScreen))
+		return;
 	const DualScreenGame &game = dualScreenGame(_game);
 	if (game.style == kSplitStyleNone)
 		return;
