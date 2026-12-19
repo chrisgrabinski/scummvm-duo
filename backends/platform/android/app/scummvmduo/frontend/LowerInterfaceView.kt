@@ -554,7 +554,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		val gameFont = s.verbGameFont && fontHeight > 0
 		text.textSize = u(s.fontSize)
 		// Each answer's tile is a verb tile, or taller for the lines its text flows to
-		val pad = u(s.spaceMd) + u(s.tileBorderWidth)
+		val pad = talkPadding(s)
 		val flowW = talkListRect.width() - 2 * pad
 		val k = fontScale(u(s.fontSize) * 0.8f * s.gameFontScale)
 		talkHeights = talkLines.map { v ->
@@ -600,6 +600,9 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		return local || talkGameArrows.getOrNull(a) != null
 	}
 
+	/** The room around an answer's text in its tile: twice the larger spacing. */
+	private fun talkPadding(s: LowerInterfaceStyle) = 2 * u(s.spaceMd) + u(s.tileBorderWidth)
+
 	private fun drawTalk(canvas: Canvas, s: LowerInterfaceStyle, st: LowerInterfaceState) {
 		section(canvas, talkSection, s)
 		canvas.save()
@@ -620,9 +623,9 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			text.color = color
 			val font = if (s.verbGameFont) verbTexts[st.verbIds[v]] else null
 			if (font != null)
-				drawFontFlow(canvas, font, r, u(s.spaceMd) + u(s.tileBorderWidth), u(s.fontSize) * 0.8f * s.gameFontScale, color, shadow)
+				drawFontFlow(canvas, font, r, talkPadding(s), u(s.fontSize) * 0.8f * s.gameFontScale, color, shadow)
 			else
-				drawFlow(canvas, st.verbNames[v], r, u(s.spaceMd) + u(s.tileBorderWidth), color, shadow)
+				drawFlow(canvas, st.verbNames[v], r, talkPadding(s), color, shadow)
 		}
 		canvas.restore()
 		for (a in 0..1)
