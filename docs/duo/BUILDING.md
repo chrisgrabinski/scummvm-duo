@@ -2,7 +2,7 @@
 
 ## On GitHub Actions (the usual way)
 
-`.github/workflows/duo-android.yml` builds the arm64 app on every push (except to `master`) and on
+`.github/workflows/duo-android.yml` builds the arm64 app on every push and on
 pull requests, in ScummVM's own Android toolchain image (`scummvm/dockerized-toolchains:android`, which
 has the NDK and all libraries). Each run uploads an artifact with:
 

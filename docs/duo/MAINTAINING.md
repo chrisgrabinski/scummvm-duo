@@ -2,29 +2,31 @@
 
 ## Branches
 
-- `master` mirrors [scummvm/scummvm](https://github.com/scummvm/scummvm) `master`. Do not commit
-  to it; this keeps syncing free of conflicts.
-- `duo` holds the dual-screen changes as a small set of commits on top of `master`. Work happens
-  here, or in feature branches started from it and merged back into it.
+- `main` (the default branch) holds the dual-screen work on top of a ScummVM release tag. Work
+  happens here directly: GitHub shares build caches only from the default branch, so other
+  branches build much slower.
+- ScummVM itself comes from the `upstream` remote (`https://github.com/scummvm/scummvm.git`).
+- Tags: `duo-pre-v2026.4.0` is the old `duo` branch from before the move to the release tag;
+  `wide-rooms-2026-11` is the parked wide-room (16:9) experiment.
 
 ## Syncing with ScummVM
 
-1. Update `master`, either with the "Sync fork" button on GitHub, or:
+The fork follows ScummVM's **releases**, not its development branch: `main` is based on a release
+tag (today `v2026.4.0`). Don't use GitHub's "Sync fork" button: it would bring in unreleased work.
+
+1. When ScummVM tags a new release, fetch it:
 
    ```bash
-   git fetch upstream
-   git push origin upstream/master:master
+   git fetch upstream --tags
    ```
 
-2. Rebase `duo` onto it and push:
+2. Merge the tag into `main` (no history rewrite) and push:
 
    ```bash
-   git switch duo
-   git rebase upstream/master
-   git push --force-with-lease origin duo
+   git switch main
+   git merge v2026.5.0   # the new tag
+   git push origin main
    ```
-
-   A merge of `upstream/master` into `duo` also works if you prefer not to rewrite history.
 
 3. Build and try the app again. Conflicts are most likely in `backends/graphics/windowed.h`,
    the few calls in `backends/graphics/opengl/opengl-graphics.cpp` (the code they call is ours, in
@@ -41,7 +43,7 @@ upstream commit they are based on. Do not commit APKs to the repository.
 
 ## Contributing to ScummVM
 
-Anything meant for upstream should be a separate branch from `master`, and must follow
+Anything meant for upstream should be a separate branch from `upstream/master`, and must follow
 ScummVM's [AI-GUIDELINES.md](../../AI-GUIDELINES.md) and
 [CONTRIBUTING.md](../../CONTRIBUTING.md). The dual-screen changes were written with AI
 assistance and are not meant for upstream as they stand.
