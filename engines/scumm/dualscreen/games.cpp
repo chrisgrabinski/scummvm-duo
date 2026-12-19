@@ -39,6 +39,8 @@ static const SplitInventory kTentacle= { 34,  0,   0,   3,   0, 200,   6,  208, 
 //                                    layout           items     arrows    talk arrows
 static const TextInterface kIndy3Text  = { "indy3",         101, 106, 107, 108, 124, 125 };
 static const TextInterface kMonkeyText = { "monkey-floppy", 101, 106, 107, 108,   0,   0 };
+// Zak McKracken, FM Towns (version 3; versions 1 and 2 have the classic interface)
+static const TextInterface kZakText    = { "zak-towns",     101, 110, 115, 116,   0,   0 };
 
 static const DualScreenGame kGames[] = {
 	//  game          style               touch                   inventory  verbBox slotGrid inBox  snapshot custom
@@ -50,6 +52,7 @@ static const DualScreenGame kGames[] = {
 	{ GID_INDY3,      kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kIndy3Text },
 	{ GID_MONKEY_VGA, kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kMonkeyText },
 	{ GID_MONKEY_EGA, kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kMonkeyText },
+	{ GID_ZAK,        kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kZakText },
 	{ GID_CMI,      kSplitStyleNone,  kLowerTouchChest,       nullptr,   false, false, false, false, false, nullptr },
 };
 
@@ -58,7 +61,7 @@ static const DualScreenGame kOther   = { 0, kSplitStyleNone,    kLowerTouchItems
 
 const DualScreenGame &dualScreenGame(const GameSettings &game) {
 	for (uint i = 0; i < ARRAYSIZE(kGames); i++) {
-		if (kGames[i].gameId == game.id)
+		if (kGames[i].gameId == game.id && !(game.id == GID_ZAK && game.version <= 2))
 			return kGames[i];
 	}
 	// Versions 1 and 2 share one interface (version 0, the Commodore 64 Maniac Mansion, differs)

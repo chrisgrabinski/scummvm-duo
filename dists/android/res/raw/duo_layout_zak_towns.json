@@ -1,0 +1,28 @@
+{
+  "comment": "Zak McKracken and the Alien Mindbenders, FM Towns: as the Indiana Jones 3 layout, in the game's colours (measured on the Duo, 2026-12-19: verbs #00a200, items #a400a4, sentence #00a2a4; the highlight is a guess). Item slots 101-110, arrows 115/116.",
+  "base": "atlantis",
+  "surface": "#000000",
+  "section-border-color": "#000000",
+  "action-color": "#00a2a4",
+  "action-font-pixel": 4,
+  "talk-font-step": -1,
+  "tile-border-width": 0,
+  "tile-bg": "#001a00",
+  "tile-border-light": "transparent",
+  "tile-border-shadow": "transparent",
+  "tile-color": "#00a200",
+  "tile-color-active": "#ffff55",
+  "item-color": "#a400a4",
+  "verbs": {
+    "columns": 4,
+    "hide": [],
+    "font-scale": 1.25
+  },
+  "inventory": {
+    "columns": 2,
+    "text-items": [
+      101,
+      110
+    ]
+  }
+}

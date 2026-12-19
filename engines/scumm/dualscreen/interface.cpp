@@ -959,7 +959,10 @@ void ScummEngine::updateSplitScreenElements() {
 
 void ScummEngine::updateSplitScreen() {
 	const VirtScreen &verbs = _virtscr[kVerbVirtScreen];
-	bool split = (_game.version <= 5 || (_game.version == 6 && _game.heversion == 0)) && !_macScreen && _game.platform != Common::kPlatformFMTowns &&
+	// FM Towns only for Zak McKracken (its text interface is drawn by the app): the upper
+	// screen shows the game's rows above the verbs
+	const bool towns = _game.platform == Common::kPlatformFMTowns;
+	bool split = (_game.version <= 5 || (_game.version == 6 && _game.heversion == 0)) && !_macScreen && (!towns || _game.id == GID_ZAK) &&
 	             _game.platform != Common::kPlatformNES && verbs.h > 0 &&
 	             g_system->hasFeature(OSystem::kFeatureSplitScreen) &&
 	             (!ConfMan.hasKey("dual_screen") || ConfMan.getBool("dual_screen"));
