@@ -1323,7 +1323,9 @@ void ScummEngine::updateFightInterface(const FightInterface &fight) {
 
 	const int stance = readVar(fight.stanceVar) - fight.stanceHigh;
 	if (stance >= 0 && stance <= 2)
-		_fightGuard = stance; // Punches and steps end in the guard held before
+		_fightGuard = stance;
+	else if (!fight.guardReturns)
+		_fightGuard = -1;
 
 	const int charset = lowerVerbCharset(1);
 	Common::Array<LowerText> texts;

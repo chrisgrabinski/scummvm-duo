@@ -1501,7 +1501,7 @@ protected:
 	// Fist fights (dualscreen/games.cpp: FightInterface)
 	const FightInterface *activeFight();
 	void updateFightInterface(const FightInterface &fight);
-	int _fightGuard = 1; // The guard held last: 0 high, 1 middle, 2 low
+	int _fightGuard = 1; // The guard held last: 0 high, 1 middle, 2 low, -1 none
 	int lowerVerbCharset(int otherwise);
 	void clearLowerInterface(bool blank = false);
 	void addTextArrows(OSystem::LowerInterface &next, int up, int down, bool always);

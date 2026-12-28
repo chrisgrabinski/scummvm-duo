@@ -48,11 +48,11 @@ static const TextInterface kZakC64Text = { "zak-c64",      1001, 1200,   0,   0,
 static const TextInterface kManiacText = { "maniac",       1001, 1200,   0,   0,   0,   0 };
 
 //                                        scripts  keys (keypad codes)  sucker stance facing opponent
-static const FightInterface kIndy4Fight = { 46, 24, 357, 328, 332,       338,   319, 6, 346,   345, 0, "Opponent", "Indy",
+static const FightInterface kIndy4Fight = { 46, 24, 357, 328, 332,       338,   319, 6, true, 346,   345, 0, "Opponent", "Indy",
 //	                                        health, max, power, max: Indy's, the opponent's
 	                                        322, 321, 341, 339,      326, 350, 332, 330,     0, 0, 0 };
 // The keys are digits here. String 9: the menu's save names use it too, but not in a fight
-static const FightInterface kIndy3Fight = { 35, 19, 231, '8', '5',       0,     191, 6, 220,   219, 9, "Nazi Guard", "Indy",
+static const FightInterface kIndy3Fight = { 35, 19, 231, '8', '5',       0,     191, 6, false, 220,   219, 9, "Nazi Guard", "Indy",
 	                                        193, 0, 214, 212,        195, 0, 202, 200,       194, 196, 1000 };
 
 static const DualScreenGame kGames[] = {

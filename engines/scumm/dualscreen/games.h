@@ -79,6 +79,7 @@ struct FightInterface {
 	int guardHigh, guardMiddle; // whoever stands where: else it's not the version we know
 	int suckerPunchKey;        // 0: the game has none
 	int stanceVar, stanceHigh; // The player's move; from stanceHigh: guards high, middle, low
+	bool guardReturns;         // Punches and steps end in the guard held before; else there is none until the next block
 	int facingVar;             // Above 0: the opponent is at the right
 	int opponentVar;           // The opponent's actor, whose name is shown; or, if nameString isn't 0,
 	int nameString;            // the string with the opponent's name

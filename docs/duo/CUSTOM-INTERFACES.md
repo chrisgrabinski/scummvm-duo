@@ -49,7 +49,8 @@ blocks, a step back, the sucker punch), the names, and `gauges` (who stands wher
 power in percent). A tap sends the key to the game's input script. Punches are always at the
 opponent's side. The moves' names are ours, in English: the game has no texts for them.
 In Fate of Atlantis, stepping back three times in a row runs away, as in the original. The
-Last Crusade has no sucker punch, and its health gauge has two parts: stamina, which blows
+Last Crusade has no sucker punch, a punch or step back drops the guard until the next block
+(so no block is lit then), and its health gauge has two parts: stamina, which blows
 take first and which comes back, on top of the health.
 
 To get into a fight for a test: in the Last Crusade's gym (room 73), open the debugger
