@@ -40,6 +40,8 @@ class LowerInterfaceState(
 	val character: Int = 0,
 	/** The items' object numbers, in the order of [items]. */
 	val itemObjects: IntArray = IntArray(0),
+	/** A fist fight's facing, health and power (OSystem::LowerInterface::kModeFight); else empty. */
+	val gauges: IntArray = IntArray(0),
 ) {
 	/** The same, without the verbs [hidden] names. */
 	fun withoutVerbs(hidden: Set<Int>): LowerInterfaceState {
@@ -47,7 +49,7 @@ class LowerInterfaceState(
 			return this
 		val keep = verbIds.indices.filter { verbIds[it] !in hidden }
 		return LowerInterfaceState(mode, game, sentence, keep.map { verbIds[it] }.toIntArray(),
-			keep.map { verbNames[it] }.toTypedArray(), keep.map { verbActive[it] }.toBooleanArray(), items, character, itemObjects)
+			keep.map { verbNames[it] }.toTypedArray(), keep.map { verbActive[it] }.toBooleanArray(), items, character, itemObjects, gauges)
 	}
 
 	companion object {
@@ -57,6 +59,8 @@ class LowerInterfaceState(
 		const val MODE_PLAY = 2
 		/** A conversation: the verbs are the answer lines, then the game's arrows (empty names, up and down; active: shown). */
 		const val MODE_TALK = 3
+		/** A fist fight: the moves, then four texts (the fighters' names, Health, Power). */
+		const val MODE_FIGHT = 4
 	}
 }
 
@@ -124,6 +128,12 @@ class LowerInterfaceStyle(json: JSONObject) {
 	val textItems: IntRange? = json.getJSONObject("inventory").optJSONArray("text-items")?.let { it.getInt(0)..it.getInt(1) }
 	/** The items' text colour, when it differs from the verbs' (the games show them apart). */
 	val itemColor = color(json, "item-color") ?: tileColor
+	/** A fist fight's gauges: health (more than 40 %, up to 40 %, up to 20 %, as the game colours it), power, the empty part. */
+	val fightHealth = color(json.getJSONObject("fight"), "health")!!
+	val fightHealthLow = color(json.getJSONObject("fight"), "health-low")!!
+	val fightHealthCritical = color(json.getJSONObject("fight"), "health-critical")!!
+	val fightPower = color(json.getJSONObject("fight"), "power")!!
+	val fightGaugeBg = color(json.getJSONObject("fight"), "gauge-bg")!!
 
 	companion object {
 		// The games with a style of their own, by game id. A layout may name a "base" layout
@@ -205,6 +215,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		const val TAP_VERB = 16
 		const val TAP_ITEM = 18
 		private const val LONG_PRESS_MS = 450L
+		/** In a fight: punch high, middle, low; block high, middle, low; step back; sucker punch. */
+		private const val FIGHT_MOVES = 8
 	}
 
 	private var state: LowerInterfaceState? = null
@@ -284,6 +296,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			styleGame = key
 			style = LowerInterfaceStyle.load(context, next.game, next.character)
 		}
+		if (next?.mode != state?.mode)
+			cancelTouch() // What was pressed is gone
 		state = style?.let { s -> next?.withoutVerbs(s.hiddenVerbs) } ?: next
 		// Blank needs no style: the lower screen is black there (cutscenes, the map)
 		visibility = when {
@@ -529,6 +543,10 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		if (w <= 0 || h <= 0)
 			return
 		scale = min(w / s.refWidth, h / s.refHeight)
+		if (fighting) {
+			layoutFight(s, w, h)
+			return
+		}
 
 		// The sentence line: as high as its text, then the verbs (40fr) and the items (60fr)
 		text.textSize = u(s.actionFontSize)
@@ -650,6 +668,141 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		}
 
 		scroll = scroll.coerceIn(0f, maxScroll())
+	}
+
+	// A fist fight: the two fighters above, each at the side where they stand, with their gauges;
+	// below, the moves: a column to step back, one to block and one to punch, the punches toward
+	// the opponent (the rows are high, middle and low), and the sucker punch apart, under them
+	private val fighting get() = state?.let {
+		it.mode == LowerInterfaceState.MODE_FIGHT && it.verbIds.size >= FIGHT_MOVES + 4 && it.gauges.size >= 5 } == true
+	/** The player's tile and the opponent's. */
+	internal val fighterRects = arrayOf(RectF(), RectF())
+
+	private fun layoutFight(s: LowerInterfaceStyle, w: Float, h: Float) {
+		val gap = u(s.spaceSm)
+		val inset = u(s.sectionBorderWidth) + gap
+		val opponentRight = state!!.gauges[0] != 0
+		inventorySection.set(0f, 0f, w, h * 0.3f)
+		verbSection.set(0f, inventorySection.bottom + gap, w, h)
+
+		val half = (w - 2 * inset - gap) / 2
+		val left = RectF(inset, inset, inset + half, inventorySection.bottom - inset)
+		val right = RectF(left.right + gap, left.top, w - inset, left.bottom)
+		fighterRects[0].set(if (opponentRight) left else right)
+		fighterRects[1].set(if (opponentRight) right else left)
+
+		val top = verbSection.top + inset
+		val cw = (w - 2 * inset - 2 * gap) / 3
+		val ch = (verbSection.bottom - inset - top - 3 * gap) / 3.7f
+		fun cell(column: Int, row: Int, rows: Int = 1): RectF {
+			val x = inset + (if (opponentRight) column else 2 - column) * (cw + gap)
+			val y = top + row * (ch + gap)
+			return RectF(x, y, x + cw, y + rows * ch + (rows - 1) * gap)
+		}
+		verbOrder = (0 until FIGHT_MOVES).toList()
+		textItemVerbs = emptyList()
+		textArrows = emptyList()
+		verbRects.clear()
+		for (row in 0..2)
+			verbRects.add(cell(2, row))
+		for (row in 0..2)
+			verbRects.add(cell(1, row))
+		verbRects.add(cell(0, 0, 3))
+		verbRects.add(RectF(inset, top + 3 * (ch + gap), w - inset, verbSection.bottom - inset))
+	}
+
+	private fun drawFight(canvas: Canvas, s: LowerInterfaceStyle, st: LowerInterfaceState) {
+		section(canvas, inventorySection, s)
+		section(canvas, verbSection, s)
+		for (fighter in 0..1)
+			drawFighter(canvas, s, st, fighter)
+		drawVerbs(canvas, s, st)
+	}
+
+	/** A fighter's name, health and power. */
+	private fun drawFighter(canvas: Canvas, s: LowerInterfaceStyle, st: LowerInterfaceState, fighter: Int) {
+		val r = fighterRects[fighter]
+		tile(canvas, r, s)
+		val pad = u(s.spaceMd) + u(s.tileBorderWidth)
+		val rowH = (r.height() - 2 * pad) / 3
+		val room = r.width() - 2 * pad
+		// The labels as large as the verbs, if they fit; both fighters' the same
+		var k = verbFontScale(s, st)
+		for (v in FIGHT_MOVES until FIGHT_MOVES + 4) {
+			val t = verbTexts[st.verbIds[v]] ?: continue
+			val share = if (v < FIGHT_MOVES + 2) 1f else 0.5f // The gauge gets at least half the row
+			k = min(k, floor(min(room * share / max(1, textWidth(t)), rowH / t.words.maxOf { it.height })).toInt())
+		}
+		k = max(1, k)
+		text.textSize = min(u(s.fontSize) * 0.8f, rowH * 0.8f)
+		val labels = (FIGHT_MOVES + 2..FIGHT_MOVES + 3).toList()
+		val labelW = labels.maxOf { v ->
+			fightFont(s, st, v)?.let { textWidth(it) * k.toFloat() } ?: text.measureText(st.verbNames[v])
+		}
+		drawLabel(canvas, s, st, FIGHT_MOVES + fighter, r.left + pad, r.top + pad + rowH / 2, k, s.tileColorActive)
+		for ((n, v) in labels.withIndex()) {
+			val y = r.top + pad + (n + 1.5f) * rowH
+			drawLabel(canvas, s, st, v, r.left + pad, y, k, s.tileColor)
+			val percent = st.gauges[1 + 2 * fighter + n].coerceIn(0, 100)
+			val bar = gaugeRect(fighter, n, labelW)
+			fill.color = s.fightGaugeBg
+			canvas.drawRect(bar, fill)
+			fill.color = when {
+				n == 1 -> s.fightPower
+				percent <= 20 -> s.fightHealthCritical
+				percent <= 40 -> s.fightHealthLow
+				else -> s.fightHealth
+			}
+			canvas.drawRect(bar.left, bar.top, bar.left + bar.width() * percent / 100f, bar.bottom, fill)
+		}
+	}
+
+	/** The gauge [n] (0 health, 1 power) of a fighter, right of labels [labelW] wide. */
+	private fun gaugeRect(fighter: Int, n: Int, labelW: Float): RectF {
+		val s = style!!
+		val r = fighterRects[fighter]
+		val pad = u(s.spaceMd) + u(s.tileBorderWidth)
+		val rowH = (r.height() - 2 * pad) / 3
+		val y = r.top + pad + (n + 1.5f) * rowH
+		return RectF(r.left + pad + labelW + 2 * u(s.spaceMd), y - rowH * 0.3f, r.right - pad, y + rowH * 0.3f)
+	}
+
+	private fun fightFont(s: LowerInterfaceStyle, st: LowerInterfaceState, v: Int) =
+		if (s.verbGameFont) verbTexts[st.verbIds[v]] else null
+
+	private fun textWidth(t: FontText) = t.words.sumOf { it.width } + (t.words.size - 1) * spaceWidth()
+
+	/** Verb [v]'s name from [left], centred on [y]. */
+	private fun drawLabel(canvas: Canvas, s: LowerInterfaceStyle, st: LowerInterfaceState, v: Int, left: Float, y: Float, k: Int, color: Int) {
+		val font = fightFont(s, st, v)
+		if (font != null) {
+			drawWords(canvas, font, listOf(font.words), left, y - font.words.maxOf { it.height } * k / 2f, k.toFloat(), color, s.tileShadow)
+			return
+		}
+		text.textAlign = Paint.Align.LEFT
+		text.color = color
+		canvas.drawText(st.verbNames[v], left, y - (text.descent() + text.ascent()) / 2, text)
+		text.textAlign = Paint.Align.CENTER
+	}
+
+	/** Touches in a fight: a move counts when the finger lands, with any finger (two thumbs). */
+	private fun fightTouch(e: MotionEvent): Boolean {
+		val st = state ?: return true
+		when (e.actionMasked) {
+			MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+				val x = e.getX(e.actionIndex)
+				val y = e.getY(e.actionIndex)
+				pressedVerb = verbRects.indexOfFirst { it.contains(x, y) }
+				if (pressedVerb >= 0)
+					send(TAP_VERB, st.verbIds[pressedVerb])
+				invalidate()
+			}
+			MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+				cancelTouch()
+				invalidate()
+			}
+		}
+		return true
 	}
 
 	// A conversation's layout
@@ -846,6 +999,10 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		val s = style ?: return
 		canvas.drawColor(s.surface)
 		val st = state ?: return
+		if (fighting) {
+			drawFight(canvas, s, st)
+			return
+		}
 		if (st.mode != LowerInterfaceState.MODE_PLAY && st.mode != LowerInterfaceState.MODE_TALK)
 			return
 
@@ -871,25 +1028,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		section(canvas, verbSection, s)
 		section(canvas, inventorySection, s)
 
-		// Verbs
-		val verbPadding = verbPadding(s)
-		val verbPixel = if (s.verbGameFont) verbFontScale(s, st) else 0
-		for (n in verbRects.indices) {
-			val i = verbOrder.getOrNull(n) ?: continue
-			val (color, shadow) = when {
-				pressedVerb == i -> s.tileColorPressed to s.tileShadowPressed
-				st.verbActive[i] -> s.tileColorActive to s.tileShadowActive
-				else -> s.tileColor to s.tileShadow
-			}
-			tile(canvas, verbRects[n], s)
-			text.textSize = u(s.fontSize)
-			text.color = color
-			val font = if (s.verbGameFont) verbTexts[st.verbIds[i]] else null
-			if (font != null)
-				drawFontText(canvas, font, verbRects[n], verbPadding, 0f, color, shadow, verbPixel)
-			else
-				drawFitted(canvas, st.verbNames[i], verbRects[n], verbPadding, shadow)
-		}
+		drawVerbs(canvas, s, st)
 
 		if (textMode) {
 			drawTextItems(canvas, s, st)
@@ -937,6 +1076,27 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			arrowPaint.color = if (pressedArrow == a) s.tileColorPressed else s.tileColor
 			arrowPaint.alpha = alpha
 			drawArrow(canvas, arrowRects[a], u(s.iconSize), a == 1)
+		}
+	}
+
+	private fun drawVerbs(canvas: Canvas, s: LowerInterfaceStyle, st: LowerInterfaceState) {
+		val verbPadding = verbPadding(s)
+		val verbPixel = if (s.verbGameFont) verbFontScale(s, st) else 0
+		for (n in verbRects.indices) {
+			val i = verbOrder.getOrNull(n) ?: continue
+			val (color, shadow) = when {
+				pressedVerb == i -> s.tileColorPressed to s.tileShadowPressed
+				st.verbActive[i] -> s.tileColorActive to s.tileShadowActive
+				else -> s.tileColor to s.tileShadow
+			}
+			tile(canvas, verbRects[n], s)
+			text.textSize = u(s.fontSize)
+			text.color = color
+			val font = if (s.verbGameFont) verbTexts[st.verbIds[i]] else null
+			if (font != null)
+				drawFontText(canvas, font, verbRects[n], verbPadding, 0f, color, shadow, verbPixel)
+			else
+				drawFitted(canvas, st.verbNames[i], verbRects[n], verbPadding, shadow)
 		}
 	}
 
@@ -1113,6 +1273,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 
 	override fun onTouchEvent(e: MotionEvent): Boolean {
 		val st = state
+		if (style != null && fighting)
+			return fightTouch(e)
 		if (style == null || st == null || st.verbIds.isEmpty() ||
 				(st.mode != LowerInterfaceState.MODE_PLAY && st.mode != LowerInterfaceState.MODE_TALK))
 			return true // black, or only the sentence line: touches go nowhere

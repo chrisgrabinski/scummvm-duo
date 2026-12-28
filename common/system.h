@@ -747,7 +747,14 @@ public:
 			kModeNone,  ///< Nothing of its own: the backend shows the lower screen as before
 			kModeBlank, ///< The game shows no interface (cutscenes, the map): the lower screen stays black
 			kModePlay,  ///< The sentence line, the verbs and the items below
-			kModeTalk   ///< A conversation: verbs are the answer lines, top to bottom, then the game's scroll arrows (empty names, up first)
+			kModeTalk,  ///< A conversation: verbs are the answer lines, top to bottom, then the game's scroll arrows (empty names, up first)
+			/**
+			 * A fist fight. verbs: punch high, middle and low; block high, middle and low (active: the
+			 * guard held now); step back; sucker punch; then texts that are no buttons: the names of the
+			 * two fighters, "Health" and "Power". gauges: 1 if the opponent stands at the right (else 0),
+			 * then health and power of the player and of the opponent, 0 to 100.
+			 */
+			kModeFight
 		};
 		Mode mode = kModeNone;
 		Common::String game;      ///< The game id, which picks the style
@@ -756,10 +763,11 @@ public:
 		int items = 0;            ///< Items, drawn in the image set with setLowerInterfaceItems()
 		int character = 0;        ///< The actor played (VAR_EGO), for styles per character (Day of the Tentacle)
 		Common::Array<int> itemObjects; ///< The items' object numbers, so a style can place some apart (the kids' faces)
+		Common::Array<int> gauges; ///< See kModeFight, else empty
 
 		bool operator==(const LowerInterface &other) const {
 			return mode == other.mode && items == other.items && character == other.character && game == other.game &&
-			       sentence == other.sentence && verbs == other.verbs && itemObjects == other.itemObjects;
+			       sentence == other.sentence && verbs == other.verbs && itemObjects == other.itemObjects && gauges == other.gauges;
 		}
 		bool operator!=(const LowerInterface &other) const { return !(*this == other); }
 	};

@@ -68,6 +68,23 @@ struct TextInterface {
 	int talkUp, talkDown;
 };
 
+// Fist fights (Fate of Atlantis): while script runs, with verbScript handling the input, the game
+// takes a key per move and draws the fighters' names and gauges where the verbs were. The keys are
+// in variables, as they depend on who stands where: from guardKeys high, middle and low block, then
+// the three punches, then three for a step back. All from the game's scripts 24, 46-50 and 72.
+struct FightInterface {
+	int script, verbScript;
+	int guardKeys;             // Their first two variables hold the keys guardHigh and guardMiddle,
+	int guardHigh, guardMiddle; // whoever stands where: else it's not the version we know
+	int suckerPunchKey;
+	int stanceVar, stanceHigh; // The player's move; from stanceHigh: guards high, middle, low
+	int facingVar;             // Above 0: the opponent is at the right
+	int opponentVar;           // The opponent's actor
+	const char *name;          // The player, as the game writes it
+	int health, maxHealth, power, maxPower;
+	int opponentHealth, opponentMaxHealth, opponentPower, opponentMaxPower;
+};
+
 /** The parts of the interface the lower screen shows. */
 enum SplitStyle {
 	kSplitStyleNone,    // Nothing: the game stays on the upper screen (or has its own way)
@@ -95,6 +112,7 @@ struct DualScreenGame {
 	bool snapshotPanel;     // The inventory box covers the scene: keep a snapshot of the scene above
 	bool customInterface;   // The app draws the lower screen in a style made for the game (OSystem::LowerInterface)
 	const TextInterface *text; // kSplitStyleText: which verbs are items and arrows
+	const FightInterface *fight; // Fist fights shown with kModeFight (nullptr: none)
 };
 
 /** The entry for a game; a default one (by version) for games not in the table. */

@@ -43,7 +43,7 @@ void OSystem_Android::setLowerInterface(const LowerInterface &lowerInterface) {
 		names.push_back(verb.name);
 		active.push_back(verb.active);
 	}
-	JNI::duoInterface(lowerInterface.mode, lowerInterface.game, lowerInterface.sentence, ids, names, active, lowerInterface.itemObjects, lowerInterface.character);
+	JNI::duoInterface(lowerInterface.mode, lowerInterface.game, lowerInterface.sentence, ids, names, active, lowerInterface.itemObjects, lowerInterface.character, lowerInterface.gauges);
 }
 
 static void sendLowerInterfaceItems(const Graphics::Surface *image, int pitch, const Common::Rect &cell, bool side) {
@@ -89,7 +89,8 @@ void OSystem_Android::setLowerInterfaceTexts(const Graphics::Surface *image, int
 }
 
 void JNI::duoInterface(int mode, const Common::String &gameId, const Common::U32String &sentenceText, const Common::Array<int> &verbIds,
-                       const Common::Array<Common::U32String> &verbNames, const Common::Array<bool> &verbActive, const Common::Array<int> &itemObjects, int character) {
+                       const Common::Array<Common::U32String> &verbNames, const Common::Array<bool> &verbActive, const Common::Array<int> &itemObjects, int character,
+                       const Common::Array<int> &gauges) {
 	JNIEnv *env = JNI::getEnv();
 	const jsize count = verbIds.size();
 	jclass stringClass = env->FindClass("java/lang/String");
@@ -108,10 +109,13 @@ void JNI::duoInterface(int mode, const Common::String &gameId, const Common::U32
 	jintArray objects = env->NewIntArray(itemObjects.size());
 	if (!itemObjects.empty())
 		env->SetIntArrayRegion(objects, 0, itemObjects.size(), (const jint *)itemObjects.data());
+	jintArray levels = env->NewIntArray(gauges.size());
+	if (!gauges.empty())
+		env->SetIntArrayRegion(levels, 0, gauges.size(), (const jint *)gauges.data());
 	jstring game = env->NewStringUTF(gameId.c_str());
 	jstring sentence = env->NewStringUTF(sentenceText.encode().c_str());
 
-	env->CallVoidMethod(_jobj, _MID_duoInterface, (jint)mode, game, sentence, ids, names, active, objects, (jint)character);
+	env->CallVoidMethod(_jobj, _MID_duoInterface, (jint)mode, game, sentence, ids, names, active, objects, (jint)character, levels);
 	if (env->ExceptionCheck()) {
 		LOGE("Error trying to show the lower screen's interface");
 		env->ExceptionDescribe();
@@ -120,6 +124,7 @@ void JNI::duoInterface(int mode, const Common::String &gameId, const Common::U32
 
 	env->DeleteLocalRef(sentence);
 	env->DeleteLocalRef(game);
+	env->DeleteLocalRef(levels);
 	env->DeleteLocalRef(objects);
 	env->DeleteLocalRef(active);
 	env->DeleteLocalRef(names);

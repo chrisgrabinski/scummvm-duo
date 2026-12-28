@@ -531,6 +531,7 @@ enum ScummBackendAction {
 extern const char *const insaneKeymapId;
 
 struct SplitInventory;
+struct FightInterface;
 
 /**
  * Base class for all SCUMM engines.
@@ -1497,6 +1498,11 @@ protected:
 	// Versions 1 and 2 build the sentence in the engine
 	virtual Common::String lowerInterfaceSentence() { return Common::String(); }
 	void handleLowerInterfaceTap(int what, int id);
+	// Fist fights (dualscreen/games.cpp: FightInterface)
+	const FightInterface *activeFight();
+	void updateFightInterface(const FightInterface &fight);
+	int _fightGuard = 1; // The guard held last: 0 high, 1 middle, 2 low
+	int lowerVerbCharset(int otherwise);
 	void clearLowerInterface(bool blank = false);
 	void addTextArrows(OSystem::LowerInterface &next, int up, int down, bool always);
 	OSystem::LowerInterface _lowerInterface;

@@ -1045,6 +1045,11 @@ static int activeVerb(const Common::Array<T> &verbs, const Common::U32String &se
 // of Monkey Island and Day of the Tentacle (kSplitStylePanel), and all the items. In conversations, whose lines
 // replace the verbs and hide the items, the lower screen stays as before.
 void ScummEngine::updateLowerInterface(bool items) {
+	if (const FightInterface *fight = activeFight()) {
+		updateFightInterface(*fight);
+		return;
+	}
+	_fightGuard = 1; // As the game starts each fight
 	const VirtScreen &vs = _virtscr[kVerbVirtScreen];
 	const int verbsRight = dualScreenGame(_game).style == kSplitStylePanel ? 144 : 128;
 	// Items as texts (kSplitStyleText): the item slots are sent as verbs after the others, then
@@ -1299,6 +1304,90 @@ void ScummEngine::addTextArrows(OSystem::LowerInterface &next, int up, int down,
 	}
 }
 
+// The fist fight going on, if the game has them (and is a version whose variables we know)
+const FightInterface *ScummEngine::activeFight() {
+	const FightInterface *fight = dualScreenGame(_game).fight;
+	if (!fight || VAR(VAR_VERB_SCRIPT) != fight->verbScript || !isScriptRunning(fight->script))
+		return nullptr;
+	return VAR(fight->guardKeys) == fight->guardHigh && VAR(fight->guardKeys + 1) == fight->guardMiddle ? fight : nullptr;
+}
+
+// A fist fight: the moves as buttons, which send the game's keys, and the gauges it draws
+void ScummEngine::updateFightInterface(const FightInterface &fight) {
+	OSystem::LowerInterface next;
+	next.mode = OSystem::LowerInterface::kModeFight;
+	next.game = _game.gameid;
+	next.character = VAR(VAR_EGO);
+
+	const int stance = VAR(fight.stanceVar) - fight.stanceHigh;
+	if (stance >= 0 && stance <= 2)
+		_fightGuard = stance; // Punches and steps end in the guard held before
+
+	const int charset = lowerVerbCharset(1);
+	Common::Array<LowerText> texts;
+	auto add = [&](int id, const Common::String &name, bool active) {
+		LowerText text;
+		text.bytes = name;
+		text.charset = charset;
+		text.id = id;
+		texts.push_back(text);
+		OSystem::LowerInterfaceVerb verb;
+		verb.id = id;
+		verb.name = Common::U32String(name, getDialogCodePage());
+		verb.active = active;
+		next.verbs.push_back(verb);
+	};
+	static const char *const punches[] = { "High punch", "Mid punch", "Low punch" };
+	static const char *const blocks[] = { "High block", "Mid block", "Low block" };
+	for (int i = 0; i < 3; i++)
+		add(VAR(fight.guardKeys + 3 + i), punches[i], false);
+	for (int i = 0; i < 3; i++)
+		add(VAR(fight.guardKeys + i), blocks[i], i == _fightGuard);
+	add(VAR(fight.guardKeys + 6), "Step back", false);
+	add(fight.suckerPunchKey, "Sucker punch", false);
+	// Texts, not keys: ids 1 to 4
+	const byte *opponent = getObjOrActorName(VAR(fight.opponentVar));
+	Common::String opponentName = opponent ? lowerInterfaceName(opponent) : Common::String();
+	add(1, fight.name, false);
+	add(2, opponentName.empty() ? Common::String("Opponent") : opponentName, false);
+	add(3, "Health", false);
+	add(4, "Power", false);
+
+	auto percent = [this](int value, int most) {
+		const int v = VAR(value), m = VAR(most);
+		if (v <= 0 || m <= 0)
+			return 0;
+		return CLIP(v * 100 / m, 1, 100); // Not empty while there is some left
+	};
+	next.gauges.push_back(VAR(fight.facingVar) > 0 ? 1 : 0);
+	next.gauges.push_back(percent(fight.health, fight.maxHealth));
+	next.gauges.push_back(percent(fight.power, fight.maxPower));
+	next.gauges.push_back(percent(fight.opponentHealth, fight.opponentMaxHealth));
+	next.gauges.push_back(percent(fight.opponentPower, fight.opponentMaxPower));
+
+	if (_lowerInterfaceSent && next == _lowerInterface)
+		return;
+	// The gauges change all the time, the texts only from fight to fight
+	bool sameTexts = _lowerInterfaceSent && _lowerInterface.mode == next.mode && _lowerInterface.verbs.size() == next.verbs.size();
+	for (uint i = 0; sameTexts && i < next.verbs.size(); i++)
+		sameTexts = _lowerInterface.verbs[i].id == next.verbs[i].id && _lowerInterface.verbs[i].name == next.verbs[i].name;
+	_lowerInterface = next;
+	_lowerInterfaceSent = true;
+	g_system->setLowerInterface(next);
+	if (!sameTexts)
+		sendLowerInterfaceTexts(LowerText(), texts);
+}
+
+// The font of the game's verbs, shown or not
+int ScummEngine::lowerVerbCharset(int otherwise) {
+	for (int i = 1; i < _numVerbs; i++) {
+		const VerbSlot &v = _verbs[i];
+		if (v.verbid && v.verbid != 100 && !v.saveid && v.type != kImageVerbType && getResourceAddress(rtVerb, i))
+			return v.charset_nr;
+	}
+	return otherwise;
+}
+
 // blank: black in the theme (when the game closes), else no themed interface
 void ScummEngine::clearLowerInterface(bool blank) {
 	if (!_lowerInterfaceSent)
@@ -1431,15 +1520,7 @@ void ScummEngine::sendLowerInterfaceTexts(const LowerText &sentence, const Commo
 	// the rows the verbs' letters use, so a stand-in for them in the font of a hidden verb (the
 	// sentence's can be smaller), with a capital and a descender (id 0, no verb)
 	if (verbs.empty() && sentence.charset >= 0 && !sentence.bytes.empty()) {
-		int standIn = sentence.charset;
-		for (int i = 1; i < _numVerbs; i++) {
-			const VerbSlot &v = _verbs[i];
-			if (v.verbid && v.verbid != 100 && !v.saveid && v.type != kImageVerbType && getResourceAddress(rtVerb, i)) {
-				standIn = v.charset_nr;
-				break;
-			}
-		}
-		charsets.push_back(standIn);
+		charsets.push_back(lowerVerbCharset(sentence.charset));
 		lines.push_back("Pg");
 		ids.push_back(0);
 	}
@@ -1521,6 +1602,15 @@ void ScummEngine::handleLowerInterfaceTap(int what, int id) {
 	}
 	if (_userPut <= 0)
 		return;
+	// A move in a fist fight: its key
+	if (const FightInterface *fight = activeFight()) {
+		bool key = id == fight->suckerPunchKey;
+		for (int i = 0; i < 9 && !key; i++)
+			key = VAR(fight->guardKeys + i) == id;
+		if (key)
+			runInputScript(kKeyClickArea, id, 1);
+		return;
+	}
 	// An item of versions 1 and 2: a click on it in the game's inventory
 	const TextInterface *textUi = dualScreenGame(_game).text;
 	if (textUi && _game.version <= 2 && id >= textUi->firstItem && id <= textUi->lastItem) {

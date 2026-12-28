@@ -16,7 +16,7 @@ Mansion (versions 1 and 2). Which game does what is in `engines/scumm/dualscreen
 
 | Field | Content |
 |---|---|
-| `mode` | `kModeBlank` (cutscenes: black), `kModePlay`, `kModeTalk` (a conversation) |
+| `mode` | `kModeBlank` (cutscenes: black), `kModePlay`, `kModeTalk` (a conversation), `kModeFight` (a fist fight) |
 | `game` | the layout's name (the game id, or `TextInterface::layout`) |
 | `sentence` | the sentence line (verb 100; versions 1 and 2: the engine's sentence buffer) |
 | `verbs` | Play: the verbs, in the game's order; then text items; then the game's two item arrows with empty names. Talk: the answers top to bottom, then the game's two arrows (empty names, up first, `active` when shown) |
@@ -39,6 +39,16 @@ What counts as what (found with verb dumps on the Duo):
   the game's arrows until they do, then clicks its slot (`processTextTap`). Versions 1 and
   2 build the inventory in the engine: all items as 1001 and up, a tap runs the game's
   inventory click.
+
+### Fist fights
+
+Fate of Atlantis draws the fighters' names and gauges where the verbs were, and takes a
+keypad key per move. While its fight script runs (`FightInterface` in `games.cpp`), the
+engine sends `kModeFight`: the moves with their keys as verb numbers (three punches, three
+blocks, a step back, the sucker punch), the names, and `gauges` (who stands where, health and
+power in percent). A tap sends the key to the game's input script. Punches are always at the
+opponent's side. The moves' names are ours, in English: the game has no texts for them.
+Stepping back three times in a row runs away, as in the original.
 
 ## Taps
 
@@ -63,6 +73,7 @@ and give only what differs.
 | `inventory.weight`, `inventory.columns`, `inventory.tile-aspect` | the item area |
 | `inventory.side` | items shown apart next to the arrows (DOTT's faces: image verbs sent as negative numbers) |
 | `inventory.text-items` | `[first, last]`: these verbs (and all from 1001) are items as text tiles, which grow with their text |
+| `fight.health`, `-low`, `-critical`, `fight.power`, `fight.gauge-bg` | the gauges' colours in a fist fight (health up to 40 % and up to 20 %) |
 | `characters` | per actor number, overrides of the rest |
 
 `files/duo-interface.txt` on the device holds the last state the app got (readable over

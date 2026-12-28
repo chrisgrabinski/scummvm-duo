@@ -370,6 +370,123 @@ class LowerInterfaceTest {
 		assertEquals(before - 100, view.textTileRect(0, RectF()).top, 1f)
 	}
 
+	// Fist fights
+
+	private val moves = listOf("High punch", "Mid punch", "Low punch", "High block", "Mid block", "Low block", "Step back", "Sucker punch")
+
+	/** Fate of Atlantis' fight: the keys as its script 46 sets them for each side. */
+	private fun fight(opponentRight: Boolean = true, health: Int = 100, power: Int = 50, guard: Int = 1, opponent: String = "Biff"): LowerInterfaceView {
+		val punches = if (opponentRight) intArrayOf(329, 333, 337) else intArrayOf(327, 331, 335)
+		val back = if (opponentRight) 327 else 329
+		val ids = punches + intArrayOf(328, 332, 336, back, 338, 1, 2, 3, 4)
+		val names = (moves + listOf("Indy", opponent, "Health", "Power")).toTypedArray()
+		val view = view()
+		view.setState(LowerInterfaceState(LowerInterfaceState.MODE_FIGHT, "atlantis", "", ids, names,
+			BooleanArray(ids.size) { it == 3 + guard }, 0, 1, IntArray(0), intArrayOf(if (opponentRight) 1 else 0, health, power, 75, 25)))
+		sendTexts(view, "", ids, names, 6)
+		return view
+	}
+
+	@Test
+	fun aFightsMovesFitTheirTiles() {
+		val s = style("atlantis")!!
+		for (right in listOf(true, false)) {
+			val view = fight(right)
+			val bitmap = draw(view)
+			assertEquals(moves.size, view.verbRects.size)
+			val heights = moves.indices.map { n ->
+				val r = view.verbRects[n]
+				val t = ink(bitmap, r, if (n == 4) s.tileColorActive else s.tileColor)
+				assertNotNull("${moves[n]} is not drawn", t)
+				assertTrue("${moves[n]} $t in $r", t!!.left > r.left + 1 && t.right < r.right - 1 && t.top > r.top && t.bottom < r.bottom)
+				t.height().roundToInt()
+			}
+			assertEquals("heights $heights", 1, heights.distinct().size)
+			for (a in moves.indices)
+				for (b in 0 until a)
+					assertTrue("${moves[a]} and ${moves[b]} overlap", !RectF.intersects(view.verbRects[a], view.verbRects[b]))
+		}
+	}
+
+	/** Punches are at the opponent's side, stepping back at the other; so are the two gauges. */
+	@Test
+	fun aFightFollowsWhereTheFightersStand() {
+		val right = fight(opponentRight = true)
+		assertTrue(right.verbRects[0].left > right.verbRects[3].left && right.verbRects[3].left > right.verbRects[6].left)
+		assertTrue(right.fighterRects[0].left < right.fighterRects[1].left)
+		val left = fight(opponentRight = false)
+		assertTrue(left.verbRects[0].left < left.verbRects[3].left && left.verbRects[3].left < left.verbRects[6].left)
+		assertTrue(left.fighterRects[0].left > left.fighterRects[1].left)
+	}
+
+	@Test
+	fun aFightsMoveIsSentWhenTheFingerLands() {
+		val view = fight()
+		for ((n, key) in listOf(329, 333, 337, 328, 332, 336, 327, 338).withIndex()) {
+			sent.clear()
+			touch(view, MotionEvent.ACTION_DOWN, view.verbRects[n].centerX(), view.verbRects[n].centerY())
+			assertEquals(moves[n], listOf(LowerInterfaceView.TAP_VERB to key), sent)
+			shadowOf(Looper.getMainLooper()).idleFor(600, TimeUnit.MILLISECONDS)
+			touch(view, MotionEvent.ACTION_UP, view.verbRects[n].centerX(), view.verbRects[n].centerY())
+			assertEquals("${moves[n]}: once", 1, sent.size)
+		}
+		// The gauges are no buttons
+		sent.clear()
+		tap(view, view.fighterRects[0])
+		tap(view, view.fighterRects[1])
+		assertEquals(emptyList<Pair<Int, Int>>(), sent)
+	}
+
+	@Test
+	fun aSecondThumbCountsInAFight() {
+		val view = fight()
+		fun at(n: Int) = MotionEvent.PointerCoords().apply { x = view.verbRects[n].centerX(); y = view.verbRects[n].centerY(); pressure = 1f; size = 1f }
+		fun finger(n: Int) = MotionEvent.PointerProperties().apply { id = n; toolType = MotionEvent.TOOL_TYPE_FINGER }
+		touch(view, MotionEvent.ACTION_DOWN, view.verbRects[4].centerX(), view.verbRects[4].centerY())
+		val now = SystemClock.uptimeMillis()
+		val second = MotionEvent.obtain(now, now, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2,
+			arrayOf(finger(0), finger(1)), arrayOf(at(4), at(0)), 0, 0, 1f, 1f, 0, 0, 0, 0)
+		view.dispatchTouchEvent(second)
+		second.recycle()
+		assertEquals(listOf(LowerInterfaceView.TAP_VERB to 332, LowerInterfaceView.TAP_VERB to 329), sent)
+	}
+
+	@Test
+	fun aFightsGaugesShowHowMuchIsLeft() {
+		val s = style("atlantis")!!
+		fun width(health: Int, color: Int): Float {
+			val view = fight(health = health)
+			return ink(draw(view), view.fighterRects[0], color)?.width() ?: 0f
+		}
+		val full = width(100, s.fightHealth)
+		assertTrue("full: $full", full > 200)
+		assertEquals(full / 2, width(50, s.fightHealth), 2f)
+		assertEquals(full * 0.4f, width(40, s.fightHealthLow), 2f)
+		assertEquals(full * 0.2f, width(20, s.fightHealthCritical), 2f)
+		assertEquals(0f, width(0, s.fightHealthCritical), 0f)
+		val view = fight(power = 50)
+		assertEquals(full / 2, ink(draw(view), view.fighterRects[0], s.fightPower)!!.width(), 2f)
+	}
+
+	/** The answer that starts a fight goes away under the finger: its release presses nothing. */
+	@Test
+	fun whatIsPressedIsForgottenWhenTheScreenChanges() {
+		val view = talk(games.first { it.layout == "atlantis" }, listOf("Yes.", "No."))
+		val r = view.talkRect(1, RectF())
+		touch(view, MotionEvent.ACTION_DOWN, r.centerX(), r.centerY())
+		view.setState(LowerInterfaceState(LowerInterfaceState.MODE_BLANK, "atlantis", "", IntArray(0), emptyArray(), BooleanArray(0), 0, 1))
+		touch(view, MotionEvent.ACTION_UP, r.centerX(), r.centerY())
+		assertEquals(emptyList<Pair<Int, Int>>(), sent)
+	}
+
+	/** Not a check: a picture of the fight, uploaded with the report. */
+	@Test
+	fun fightPictures() {
+		val out = File("build/reports/tests/fight").apply { mkdirs() }
+		for ((name, view) in listOf("opponent-right" to fight(), "opponent-left" to fight(opponentRight = false, health = 15, opponent = "Nazi guard")))
+			File(out, "$name.png").outputStream().use { draw(view).compress(Bitmap.CompressFormat.PNG, 100, it) }
+	}
+
 	// What is shown when
 
 	@Test

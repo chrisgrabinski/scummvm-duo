@@ -35,5 +35,12 @@
       4,
       3
     ]
+  },
+  "fight": {
+    "health": "#6f9440",
+    "health-low": "#d8b13e",
+    "health-critical": "#b8442c",
+    "power": "#048d97",
+    "gauge-bg": "#2a2419"
   }
 }

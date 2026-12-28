@@ -47,24 +47,29 @@ static const TextInterface kZakV2Text  = { "zak",          1001, 1200,   0,   0,
 static const TextInterface kZakC64Text = { "zak-c64",      1001, 1200,   0,   0,   0,   0 };
 static const TextInterface kManiacText = { "maniac",       1001, 1200,   0,   0,   0,   0 };
 
+//                                        scripts  keys (keypad codes)  sucker stance facing opponent
+static const FightInterface kIndy4Fight = { 46, 24, 357, 328, 332,       338,   319, 6, 346,   345, "Indy",
+//	                                        health, max, power, max: Indy's, the opponent's
+	                                        322, 321, 341, 339,      326, 350, 332, 330 };
+
 static const DualScreenGame kGames[] = {
-	//  game          style               touch                   inventory  verbBox slotGrid inBox  snapshot custom
-	{ GID_MONKEY,   kSplitStylePanel, kLowerTouchItems,       &kMonkey1, false, false, false, false, true,  nullptr },
-	{ GID_MONKEY2,  kSplitStylePanel, kLowerTouchItems,       &kMonkey2, false, true,  false, false, true,  nullptr },
-	{ GID_INDY4,    kSplitStyleBoxes, kLowerTouchItems,       &kIndy4,   false, false, true,  false, true,  nullptr },
-	{ GID_TENTACLE, kSplitStylePanel, kLowerTouchItems,       &kTentacle,true,  false, false, false, true,  nullptr },
-	{ GID_SAMNMAX,  kSplitStyleNone,  kLowerTouchPanelScript, nullptr,   false, false, false, true,  false, nullptr },
-	{ GID_INDY3,      kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kIndy3Text },
-	{ GID_MONKEY_VGA, kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kMonkeyText },
-	{ GID_MONKEY_EGA, kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kMonkeyText },
-	{ GID_ZAK,        kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kZakText },
-	{ GID_CMI,      kSplitStyleNone,  kLowerTouchChest,       nullptr,   false, false, false, false, false, nullptr },
+	//  game          style               touch                   inventory  verbBox slotGrid inBox  snapshot custom text     fight
+	{ GID_MONKEY,   kSplitStylePanel, kLowerTouchItems,       &kMonkey1, false, false, false, false, true,  nullptr, nullptr },
+	{ GID_MONKEY2,  kSplitStylePanel, kLowerTouchItems,       &kMonkey2, false, true,  false, false, true,  nullptr, nullptr },
+	{ GID_INDY4,    kSplitStyleBoxes, kLowerTouchItems,       &kIndy4,   false, false, true,  false, true,  nullptr, &kIndy4Fight },
+	{ GID_TENTACLE, kSplitStylePanel, kLowerTouchItems,       &kTentacle,true,  false, false, false, true,  nullptr, nullptr },
+	{ GID_SAMNMAX,  kSplitStyleNone,  kLowerTouchPanelScript, nullptr,   false, false, false, true,  false, nullptr, nullptr },
+	{ GID_INDY3,      kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kIndy3Text, nullptr },
+	{ GID_MONKEY_VGA, kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kMonkeyText, nullptr },
+	{ GID_MONKEY_EGA, kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kMonkeyText, nullptr },
+	{ GID_ZAK,        kSplitStyleText, kLowerTouchItems,      nullptr,   false, false, false, false, true,  &kZakText, nullptr },
+	{ GID_CMI,      kSplitStyleNone,  kLowerTouchChest,       nullptr,   false, false, false, false, false, nullptr, nullptr },
 };
 
-static const DualScreenGame kZakV2    = { GID_ZAK,    kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, true, &kZakV2Text };
-static const DualScreenGame kZakC64   = { GID_ZAK,    kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, true, &kZakC64Text };
-static const DualScreenGame kManiacV2 = { GID_MANIAC, kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, true, &kManiacText };
-static const DualScreenGame kOther   = { 0, kSplitStyleNone,    kLowerTouchItems, nullptr, false, false, false, false, false, nullptr };
+static const DualScreenGame kZakV2    = { GID_ZAK,    kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, true, &kZakV2Text, nullptr };
+static const DualScreenGame kZakC64   = { GID_ZAK,    kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, true, &kZakC64Text, nullptr };
+static const DualScreenGame kManiacV2 = { GID_MANIAC, kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, true, &kManiacText, nullptr };
+static const DualScreenGame kOther   = { 0, kSplitStyleNone,    kLowerTouchItems, nullptr, false, false, false, false, false, nullptr, nullptr };
 
 const DualScreenGame &dualScreenGame(const GameSettings &game) {
 	// Versions 1 and 2 share one interface (version 0, the Commodore 64 Maniac Mansion, differs)
