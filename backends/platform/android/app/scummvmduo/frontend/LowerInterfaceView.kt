@@ -395,6 +395,23 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		drawWords(canvas, t, listOf(t.words), r.centerX() - textW * k / 2, r.centerY() - lineH * k / 2, k, color, shadow)
 	}
 
+	/**
+	 * One size for all the verbs in the game's font: the largest whole multiple of its pixels,
+	 * up to [size] high, at which each of them fits its tile (else only the long ones got smaller).
+	 */
+	private fun verbFontScale(st: LowerInterfaceState, padding: Float, size: Float): Int {
+		var k = fontScale(size)
+		for (n in verbRects.indices) {
+			val i = verbOrder.getOrNull(n) ?: continue
+			val t = verbTexts[st.verbIds[i]] ?: continue
+			val textW = t.words.sumOf { it.width } + (t.words.size - 1) * spaceWidth()
+			val roomW = verbRects[n].width() - 2 * padding
+			val roomH = verbRects[n].height() - 2 * padding
+			k = min(k, floor(min(roomW / max(1, textW), roomH / max(1, t.words.maxOf { it.height }))).toInt())
+		}
+		return max(1, k)
+	}
+
 	/** A text in the game's font flowing in [r] like any text: left-aligned, wrapped at its width. */
 	private fun drawFontFlow(canvas: Canvas, t: FontText, r: RectF, padding: Float, k: Float, color: Int, shadow: Int) {
 		val lines = wrapWords(t, (r.width() - 2 * padding) / k)
@@ -847,6 +864,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		section(canvas, inventorySection, s)
 
 		// Verbs
+		val verbPadding = u(s.spaceMd) + u(s.tileBorderWidth)
+		val verbPixel = if (s.verbGameFont) verbFontScale(st, verbPadding, u(s.fontSize) * 0.8f * s.gameFontScale) else 0
 		for (n in verbRects.indices) {
 			val i = verbOrder.getOrNull(n) ?: continue
 			val (color, shadow) = when {
@@ -859,9 +878,9 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			text.color = color
 			val font = if (s.verbGameFont) verbTexts[st.verbIds[i]] else null
 			if (font != null)
-				drawFontText(canvas, font, verbRects[n], u(s.spaceMd) + u(s.tileBorderWidth), u(s.fontSize) * 0.8f * s.gameFontScale, color, shadow)
+				drawFontText(canvas, font, verbRects[n], verbPadding, 0f, color, shadow, verbPixel)
 			else
-				drawFitted(canvas, st.verbNames[i], verbRects[n], u(s.spaceMd) + u(s.tileBorderWidth), shadow)
+				drawFitted(canvas, st.verbNames[i], verbRects[n], verbPadding, shadow)
 		}
 
 		if (textMode) {
