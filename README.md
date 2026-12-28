@@ -28,8 +28,10 @@ the [official site](https://www.scummvm.org/). The original project README is ke
 - **Every other game ScummVM supports** plays as usual on the top screen.
 - **A game library** with covers: add a folder, pick a game, change its settings (touch mode,
   music, subtitles, volume) without editing `scummvm.ini`. Works with a controller.
-- **An in-game menu on the bottom screen** (Start): resume, save, load, delete saves, quit to
-  the library.
+- **Fist fights on the bottom screen** in Fate of Atlantis and the Last Crusade: a button per
+  move, with both fighters' health and power.
+- **A pause menu on the bottom screen** (Start): your saves as pictures, save, load, overwrite,
+  delete, quit to the library.
 - Mouse touch mode by default; a long press on the bottom screen is a right click.
 - The app checks for a newer release on request (Settings).
 
