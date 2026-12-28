@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.InputDevice
@@ -84,6 +86,9 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 	private val pixel = context.resources.getFont(R.font.geist_pixel_square)
 	private val density = resources.displayMetrics.density
 
+	// Not the view's own postDelayed(), which waits until the view is attached
+	private val timer = Handler(Looper.getMainLooper())
+
 	private val page = FrameLayout(context)
 	private val hints = LinearLayout(context).apply {
 		orientation = LinearLayout.HORIZONTAL
@@ -122,7 +127,7 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 			if (!isOpen || stick == 0)
 				return
 			move(stick)
-			postDelayed(this, REPEAT_MS)
+			timer.postDelayed(this, REPEAT_MS)
 		}
 	}
 
@@ -168,7 +173,7 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 			return
 		isOpen = false
 		stick = 0
-		removeCallbacks(repeatStick)
+		timer.removeCallbacks(repeatStick)
 		animate().cancel()
 		animate().alpha(0f).setDuration(FADE_MS).withEndAction {
 			if (!isOpen) {
@@ -244,6 +249,9 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 		}
 		return ScrollView(context).apply {
 			isVerticalScrollBarEnabled = false
+			// Shows that there are more saves above or below
+			isVerticalFadingEdgeEnabled = true
+			setFadingEdgeLength(dp(40))
 			addView(grid)
 			scroll = this
 		}
@@ -457,10 +465,10 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 		}
 		if (direction != stick) {
 			stick = direction
-			removeCallbacks(repeatStick)
+			timer.removeCallbacks(repeatStick)
 			if (direction != 0) {
 				move(direction)
-				postDelayed(repeatStick, REPEAT_FIRST_MS)
+				timer.postDelayed(repeatStick, REPEAT_FIRST_MS)
 			}
 		}
 		// The game hears of the stick at rest: it may have been held when the menu opened,
@@ -493,8 +501,8 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 	private fun say(message: String) {
 		toast.text = message
 		toast.visibility = VISIBLE
-		removeCallbacks(hideToast)
-		postDelayed(hideToast, TOAST_MS)
+		timer.removeCallbacks(hideToast)
+		timer.postDelayed(hideToast, TOAST_MS)
 	}
 
 	// Names
