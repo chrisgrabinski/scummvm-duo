@@ -1791,10 +1791,14 @@ void ScummEngine_v6::drawBlastObjects() {
 	int i;
 
 	int count = _blastObjectQueuePos;
-	if (_game.id == GID_CMI && g_system->hasFeature(OSystem::kFeatureSplitScreen) && setupComiChest()) {
-		// The chest goes on the lower screen, the rest on the main one
-		drawBlastObjectsToLowerScreen(_chestStart, _chestFrozen);
-		count = _chestStart;
+	if (_game.id == GID_CMI) {
+		if (!useLowerScreen()) {
+			dropComiChest();
+		} else if (setupComiChest()) {
+			// The chest goes on the lower screen, the rest on the main one
+			drawBlastObjectsToLowerScreen(_chestStart, _chestFrozen);
+			count = _chestStart;
+		}
 	}
 
 	eo = _blastObjectQueue;

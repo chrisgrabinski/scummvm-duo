@@ -71,6 +71,7 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			return;
 		_started = false;
 		_displayManager.unregisterDisplayListener(this);
+		_handler.removeCallbacks(_lookAgain);
 		dismiss();
 	}
 
@@ -85,7 +86,9 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 
 	private void show() {
 		final Display display = findDisplay();
-		if (_presentation != null && display != null && _presentation.getDisplay().getDisplayId() == display.getDisplayId())
+		// Android closes a presentation by itself when its display's size changes: then a new one is needed
+		if (_presentation != null && _presentation.isShowing() && display != null
+		    && _presentation.getDisplay().getDisplayId() == display.getDisplayId())
 			return;
 		dismiss();
 		if (display == null)
@@ -176,21 +179,44 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 	@Override
 	public void onDisplayRemoved(int displayId) {
 		if (_presentation != null && _presentation.getDisplay().getDisplayId() == displayId) {
-			dismiss();
-			// The in-game menu was on it: ScummVM's own menu takes over on the top screen,
-			// so the paused game can still be resumed
-			if (_menuState != null) {
-				_menuState = null;
-				_scummvm.duoMenuCommand(app.scummvmduo.frontend.InGameMenu.MAIN_MENU, -1, null);
-			}
+			lost();
 		}
 		if (_started)
 			show();
 	}
 
+	// The lower screen is gone during the game
+	private void lost() {
+		dismiss();
+		// The in-game menu was on it: ScummVM's own menu takes over on the top screen,
+		// so the paused game can still be resumed
+		if (_menuState != null) {
+			_menuState = null;
+			_scummvm.duoMenuCommand(app.scummvmduo.frontend.InGameMenu.MAIN_MENU, -1, null);
+		}
+	}
+
+	// A display turned on or off, or changed its size. Changes come in bursts, and when the
+	// device goes to sleep both screens turn off one after the other: look once they are done
 	@Override
 	public void onDisplayChanged(int displayId) {
+		if (!_started)
+			return;
+		_handler.removeCallbacks(_lookAgain);
+		_handler.postDelayed(_lookAgain, SETTLE_MS);
 	}
+
+	private static final long SETTLE_MS = 400;
+
+	private final Runnable _lookAgain = () -> {
+		// Asleep: the activity stops, or finds the lower screen as it was
+		if (!_started || _activity.getWindowManager().getDefaultDisplay().getState() != Display.STATE_ON)
+			return;
+		if (_presentation != null && findDisplay() == null)
+			lost();
+		else
+			show();
+	};
 
 	private class LowerPresentation extends Presentation implements SurfaceHolder.Callback, View.OnTouchListener {
 		private int _width, _height;

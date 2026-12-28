@@ -89,4 +89,18 @@ const DualScreenGame &dualScreenGame(const GameSettings &game) {
 	return kOther;
 }
 
+bool canSplitScreen(const GameSettings &game, Common::Language language, bool twoByteFont) {
+	if (game.version > 6 || game.heversion != 0 || game.platform == Common::kPlatformNES)
+		return false;
+	// FM Towns only for Zak McKracken (its text interface is drawn by the app): the upper
+	// screen shows the game's rows above the verbs
+	if (game.platform == Common::kPlatformFMTowns && game.id != GID_ZAK)
+		return false;
+	// The texts for the app are drawn letter by letter, from the left: two bytes per letter, or
+	// Hebrew, would come out garbled
+	if (dualScreenGame(game).customInterface && (twoByteFont || language == Common::HE_ISR))
+		return false;
+	return true;
+}
+
 } // End of namespace Scumm

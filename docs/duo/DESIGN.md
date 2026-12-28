@@ -51,6 +51,12 @@ Our backend code is in `backends/graphics/dualscreen/`; upstream files only call
 
 - `engines/scumm/dualscreen/interface.cpp` (called from a hook in `gfx.cpp`): `updateSplitScreen()` enables the layout when the verb screen exists
   (SCUMM v0-v6 without Humongous Entertainment games, not Mac, FM Towns or NES) and disables it otherwise, for example in cutscenes.
+- `canSplitScreen()` in `games.cpp` says which versions of the games can have it. Everything else keeps its
+  normal picture, for example translations with two-byte fonts (Japanese, Korean, Chinese) and Hebrew,
+  whose texts the app can't draw yet. Test: `test/engines/scumm/split_screen_games.h`.
+- Without a lower display (`useLowerScreen()`; the backend's `hasFeature()` answers for the moment), all games
+  keep their normal picture on the one screen. It is asked every frame, so the lower screen can come and go
+  during a game: `LowerDisplay.java` looks for it again whenever a display changes.
 - `engines/scumm/dualscreen/interface.cpp`: `updateSplitScreenElements()` reports the interface elements once
   per frame when they change. Zak and Maniac Mansion report text verbs and inventory entries;
   Fate of Atlantis and Monkey Island (VGA) report the boxes to show whole.

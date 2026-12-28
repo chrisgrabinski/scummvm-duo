@@ -312,6 +312,7 @@ protected:
 	void finishLowerScreen() override;
 	bool ignoreTopRightClick() override { return _game.id == GID_CMI && _chestOnLower && !_lowerDown && (_scummVars[312] == 1 || _scummVars[312] == 3); }
 	bool setupComiChest();
+	void dropComiChest();
 	Graphics::Surface *_blastDst = nullptr;
 	Common::Array<byte> _blastBuffer;
 	bool _chestOnLower = false;

@@ -422,7 +422,7 @@ private object Favourites {
 }
 
 /** The update check: the newest release on GitHub against this build's version. */
-private object Updates {
+internal object Updates {
 	const val REPO = "chrisgrabinski/scummvm-duo"
 
 	fun check(): Pair<String, String?> = try {
@@ -451,7 +451,7 @@ private object Updates {
 	}
 
 	// Compares versions like 0.1.2 number by number; anything after a "-" is ignored
-	private fun newer(a: String, b: String): Boolean {
+	internal fun newer(a: String, b: String): Boolean {
 		fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
 		val x = parts(a)
 		val y = parts(b)
@@ -465,7 +465,7 @@ private object Updates {
 }
 
 /** The games played last, newest first. */
-private object Recent {
+internal object Recent {
 	private const val KEY = "recent"
 	private const val MAX = 10
 

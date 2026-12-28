@@ -58,6 +58,10 @@ ifeq ($(ENABLE_TWINE), STATIC_PLUGIN)
 	TEST_LIBS += engines/twine/libtwine.a
 endif
 
+# ScummVM Duo: the table of dual-screen games needs nothing else of the engine
+TESTS += $(srcdir)/test/engines/scumm/*.h
+TEST_LIBS += engines/scumm/dualscreen/games.o
+
 #
 TEST_FLAGS   := --runner=StdioPrinter --no-std --no-eh
 TEST_CFLAGS  := $(CFLAGS) -I$(srcdir)/test/cxxtest

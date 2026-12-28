@@ -112,6 +112,29 @@ bool ScummEngine_v6::setupComiChest() {
 	return drawLower;
 }
 
+// Without a lower screen (any more): the chest is the game's own again, opened as on any computer
+void ScummEngine_v6::dropComiChest() {
+	const int kModeVar = 312;
+	_chestStart = -1;
+	if (!_chestOnLower)
+		return;
+	if (_scummVars[kModeVar] == 3 && _chestTapFrames > 0)
+		_scummVars[kModeVar] = 1; // Its inventory mode was only for a tap below
+	if (_lowerDown) {
+		// The release of that tap never comes
+		Common::Event event;
+		event.type = Common::EVENT_LBUTTONUP;
+		event.mouse = _mouse;
+		g_system->getEventManager()->pushEvent(event);
+	}
+	_chestOnLower = _chestFrozen = _lowerPending = false;
+	_lowerDown = _lowerHover = _coinFromLower = false;
+	_chestTapFrames = 0;
+	_chestSignature.clear();
+	_chestBlasts.clear();
+	g_system->setScreenSnapshotMode(OSystem::kSnapshotOff);
+}
+
 void ScummEngine_v6::drawBlastObjectsToLowerScreen(int first, bool coin) {
 	const int w = _virtscr[kMainVirtScreen].w, h = _virtscr[kMainVirtScreen].h;
 	_blastBuffer.resize(w * h);

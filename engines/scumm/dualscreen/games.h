@@ -26,6 +26,7 @@
 #ifndef SCUMM_DUALSCREEN_GAMES_H
 #define SCUMM_DUALSCREEN_GAMES_H
 
+#include "common/language.h"
 #include "common/scummsys.h"
 
 namespace Scumm {
@@ -124,6 +125,12 @@ struct DualScreenGame {
 
 /** The entry for a game; a default one (by version) for games not in the table. */
 const DualScreenGame &dualScreenGame(const GameSettings &game);
+
+/**
+ * Whether the game's interface can be shown on a lower screen. If not, the game keeps its
+ * normal picture on the upper one. twoByteFont: the version has Japanese, Korean or Chinese texts.
+ */
+bool canSplitScreen(const GameSettings &game, Common::Language language, bool twoByteFont);
 
 } // End of namespace Scumm
 

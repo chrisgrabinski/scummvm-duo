@@ -234,8 +234,9 @@ void AndroidGraphicsManager::hideOverlay() {
 }
 
 bool AndroidGraphicsManager::hasFeature(OSystem::Feature f) const {
+	// Only with a second screen that is on: else the games keep their normal picture
 	if (f == OSystem::kFeatureSplitScreen)
-		return true;
+		return hasLowerDisplay();
 	return OpenGL::OpenGLGraphicsManager::hasFeature(f);
 }
 
@@ -255,6 +256,8 @@ void AndroidGraphicsManager::setFeatureState(OSystem::Feature f, bool enable) {
 	if (!enable)
 		_splitScreenPanel = false;
 	recalculateDisplayAreas();
+	recalculateCursorScaling();
+	_forceRedraw = true;
 }
 
 void AndroidGraphicsManager::setSplitScreenElements(const Common::Array<OSystem::SplitScreenElement> &elements) {

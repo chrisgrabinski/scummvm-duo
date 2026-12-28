@@ -88,8 +88,24 @@ void ScummEngine_v2::addSplitScreenInventory(Common::Array<OSystem::SplitScreenE
 void ScummEngine::updateScreenSnapshot() {
 	finishLowerScreen();
 
-	if (!dualScreenGame(_game).snapshotPanel || !g_system->hasFeature(OSystem::kFeatureSplitScreen))
+	if (!dualScreenGame(_game).snapshotPanel)
 		return;
+
+	if (!useLowerScreen()) {
+		if (_screenSnapshotMode != OSystem::kSnapshotOff) {
+			_screenSnapshotMode = OSystem::kSnapshotOff;
+			g_system->setScreenSnapshotMode(OSystem::kSnapshotOff);
+			_lowerPanelSignature.clear();
+		}
+		// The lower screen went away in this room: the game needs its inventory button again
+		if (_lowerButtonTaken && _userPut > 0) {
+			Actor *taken = _actors[1];
+			if (_lowerPanelRoom == _currentRoom && taken && !taken->isInCurrentRoom())
+				taken->putActor(_lowerButtonPos.x, _lowerButtonPos.y, _currentRoom);
+			_lowerButtonTaken = false;
+		}
+		return;
+	}
 
 	const int kBoxObject = 995;
 	bool open = false;
@@ -117,8 +133,11 @@ void ScummEngine::updateScreenSnapshot() {
 	}
 	if (mode == OSystem::kSnapshotLowerScreen) {
 		// Keep the button out of the room, as the box is always shown on the lower screen
-		if (button && button->isInCurrentRoom())
+		if (button && button->isInCurrentRoom()) {
+			_lowerButtonPos = button->getRealPos();
+			_lowerButtonTaken = true;
 			button->putActor(0, 0, 0);
+		}
 		if (_lowerPanelRoom == _currentRoom)
 			updateLowerPanel();
 	}
@@ -793,6 +812,8 @@ void ScummEngine_v6::handleLowerScreenTouch(Common::Point p, int what) {
 }
 
 void ScummEngine::updateSplitScreenElements() {
+	if (useLowerScreen() != _lowerScreenUsed)
+		updateSplitScreen();
 	if (!g_system->getFeatureState(OSystem::kFeatureSplitScreen))
 		return;
 	const DualScreenGame &game = dualScreenGame(_game);
@@ -933,15 +954,21 @@ void ScummEngine::updateSplitScreenElements() {
 	g_system->setSplitScreenElements(elements);
 }
 
+bool ScummEngine::useLowerScreen() const {
+	return g_system->hasFeature(OSystem::kFeatureSplitScreen) &&
+	       (!ConfMan.hasKey("dual_screen") || ConfMan.getBool("dual_screen"));
+}
+
 void ScummEngine::updateSplitScreen() {
 	const VirtScreen &verbs = _virtscr[kVerbVirtScreen];
-	// FM Towns only for Zak McKracken (its text interface is drawn by the app): the upper
-	// screen shows the game's rows above the verbs
-	const bool towns = _game.platform == Common::kPlatformFMTowns;
-	bool split = (_game.version <= 5 || (_game.version == 6 && _game.heversion == 0)) && !_macScreen && (!towns || _game.id == GID_ZAK) &&
-	             _game.platform != Common::kPlatformNES && verbs.h > 0 &&
-	             g_system->hasFeature(OSystem::kFeatureSplitScreen) &&
-	             (!ConfMan.hasKey("dual_screen") || ConfMan.getBool("dual_screen"));
+	const bool lower = useLowerScreen();
+	if (lower != _lowerScreenUsed) {
+		// Send everything again to a lower screen that is new
+		_lowerScreenUsed = lower;
+		_splitScreenElementsSent = false;
+		_splitItemsSignature.clear();
+	}
+	const bool split = lower && !_macScreen && verbs.h > 0 && canSplitScreen(_game, _language, _useCJKMode);
 
 	if (split)
 		ConfMan.setInt("split_screen_row", verbs.topline, Common::ConfigManager::kTransientDomain);

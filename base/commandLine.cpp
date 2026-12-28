@@ -1709,7 +1709,7 @@ static Common::String detectGames(const Common::Path &path, const Common::String
 	return buildQualifiedGameName(candidates[0].engineId, candidates[0].gameId);
 }
 
-static int recAddGames(const Common::FSNode &dir, const Common::String &engineId, const Common::String &gameId, bool recursive) {
+static int recAddGames(const Common::FSNode &dir, const Common::String &engineId, const Common::String &gameId, bool recursive, bool picked = true) {
 	int count = 0;
 	// ScummVM Duo: which folder is being looked at, for the frontend's log
 	printf("Looking in %s\n", dir.getPath().toString(Common::Path::kNativeSeparator).c_str());
@@ -1742,14 +1742,15 @@ static int recAddGames(const Common::FSNode &dir, const Common::String &engineId
 	// ScummVM Duo: a folder that holds a game is not searched further. Its
 	// subfolders are the game's data (thousands of files in some 3D games, slow
 	// through Android's storage access), or a game inside a game such as the
-	// Maniac Mansion in Day of the Tentacle
-	if (recursive && list.empty()) {
+	// Maniac Mansion in Day of the Tentacle. The picked folder always is: a
+	// collection can have a game's files lying next to the games' folders
+	if (recursive && (list.empty() || picked)) {
 		Common::FSList files;
 		if (dir.getChildren(files, Common::FSNode::kListDirectoriesOnly)) {
 			// ScummVM Duo: lets the frontend show how far the scan is
 			printf("Subfolders: %d\n", (int)files.size());
 			for (const auto &file : files) {
-				count += recAddGames(file, engineId, gameId, recursive);
+				count += recAddGames(file, engineId, gameId, recursive, false);
 			}
 		}
 	}

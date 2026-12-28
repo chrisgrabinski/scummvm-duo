@@ -23,6 +23,7 @@ package org.scummvm.scummvm;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -61,14 +62,21 @@ public class SplashActivity extends Activity {
 			// and they are automatically denied -- onRequestPermissionsResult() will be called without user's input
 			requestPermissions(MY_PERMISSIONS_STR_LIST, MY_PERMISSION_ALL);
 		} else {
-			// ScummVM Duo: without a game to start, the frontend's library opens
-			Intent next = getIntent().getData() == null
-				? new Intent(this, app.scummvmduo.frontend.LibraryActivity.class)
-				: new Intent(this, ScummVMActivity.class);
-			next.fillIn(getIntent(), Intent.FILL_IN_ACTION | Intent.FILL_IN_DATA);
-			startActivity(next);
+			startActivity(nextIntent(this, getIntent()));
 			finish();
 		}
+	}
+
+	/**
+	 * ScummVM Duo: what to open: the game the intent names, else the frontend's library.
+	 * Any app can send an intent here, so only the action and the game's link go on, never the
+	 * extras: ScummVMActivity takes command line arguments from them.
+	 */
+	static Intent nextIntent(Context context, Intent from) {
+		return new Intent(context, from.getData() == null
+			? app.scummvmduo.frontend.LibraryActivity.class : ScummVMActivity.class)
+			.setAction(from.getAction())
+			.setData(from.getData());
 	}
 
 	@Override
@@ -97,8 +105,7 @@ public class SplashActivity extends Activity {
 					.show();
 			}
 		}
-		startActivity(new Intent(this, getIntent().getData() == null
-			? app.scummvmduo.frontend.LibraryActivity.class : ScummVMActivity.class).setData(getIntent().getData()));
+		startActivity(nextIntent(this, getIntent()));
 		finish();
 	}
 

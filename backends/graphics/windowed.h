@@ -614,7 +614,7 @@ protected:
 	mutable Common::Point _stackedLastPoint = Common::Point(160, 100);
 
 	bool isStackedInGame() const {
-		return _stackedScreens && !_overlayInGUI && _rotationMode == Common::kRotationNormal;
+		return _stackedScreens && hasLowerDisplay() && !_overlayInGUI && _rotationMode == Common::kRotationNormal;
 	}
 
 	/**
@@ -635,7 +635,8 @@ protected:
 	}
 
 	bool isSplitScreenInGame() const {
-		return _splitScreenActive && !_overlayInGUI &&
+		// Without a lower display the whole game screen is shown, until the engine notices too
+		return _splitScreenActive && hasLowerDisplay() && !_overlayInGUI &&
 		       _splitScreenRow > 0 && _splitScreenRow < getHeight() &&
 		       _rotationMode == Common::kRotationNormal;
 	}

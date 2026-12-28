@@ -1436,6 +1436,11 @@ public:
 protected:
 	void initScreens(int b, int h);
 	void updateSplitScreen();
+	/** Whether there is a lower screen to use now; it can come and go during a game. */
+	bool useLowerScreen() const;
+	bool _lowerScreenUsed = false;
+	bool _lowerButtonTaken = false; // Sam & Max: the inventory button was put away, from _lowerButtonPos
+	Common::Point _lowerButtonPos;
 	bool lowerPanelSkipsScript(int script, int *lvarptr);
 	void updateSplitScreenElements();
 	void updateScreenSnapshot();

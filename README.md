@@ -47,12 +47,14 @@ such as the AYN Thor, should work but have not been tested.
 
 The app installs as `app.scummvmduo`, so it sits next to the official ScummVM.
 
-To turn the dual-screen layout off for a game, use the game's settings in the library.
+To turn the dual-screen layout off for a game, use the game's settings in the library. Without a
+second screen, or while it is off, games show their normal picture on the one screen.
 
 Known limitations:
 
 - In Indiana Jones and the Last Crusade and Zak McKracken (FM Towns) the items are listed in a
   different order than on the game's own screen.
+- Japanese, Korean, Chinese and Hebrew versions show their normal picture, without a bottom screen.
 - Some rooms and versions (translations, other platforms) have not been looked at.
 
 ## How it works
