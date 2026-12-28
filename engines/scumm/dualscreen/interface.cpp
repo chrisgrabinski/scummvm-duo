@@ -1092,8 +1092,9 @@ void ScummEngine::updateLowerInterface(bool items) {
 		const Common::U32String text = lowerInterfaceText(i);
 		// The sentence line, above the boxes (verb 100 in Monkey Island 1 and 2 and Day of the
 		// Tentacle); an answer on its row (verbs 120 and up, in all four games) is a
-		// conversation's first line
-		if (v.curRect.top < vs.topline + 8 && v.verbid < 120) {
+		// conversation's first line. In versions 1 and 2 the sentence is no verb, and the first
+		// verbs can start on its row (Zak McKracken, C64)
+		if (!engineItems && v.curRect.top < vs.topline + 8 && v.verbid < 120) {
 			next.sentence = text;
 			sentenceSlot = i;
 			continue;
