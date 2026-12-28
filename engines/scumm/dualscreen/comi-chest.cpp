@@ -49,6 +49,11 @@ bool ScummEngine_v6::setupComiChest() {
 		}
 	}
 
+	// The chest was opened on the only screen before there was a lower one: close it there, else the
+	// game waits for a click in it and ignores those on the scene
+	if (!_chestOnLower && _chestTapFrames == 0 && _scummVars[kModeVar] == kOpenMode)
+		_scummVars[kModeVar] = 1;
+
 	// While the pointer is over the chest, the game keeps looking at it
 	if (_lowerHover && !_lowerDown && _scummVars[kModeVar] == kOpenMode && _chestTapFrames > 0)
 		_chestTapFrames = 6;
