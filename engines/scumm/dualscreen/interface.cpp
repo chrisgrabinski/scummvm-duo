@@ -1253,7 +1253,16 @@ void ScummEngine::updateLowerInterface(bool items) {
 				return a.rect.top < b.rect.top;
 			return a.rect.left < b.rect.left;
 		});
-		const int active = activeVerb(verbs, next.sentence);
+		int active = activeVerb(verbs, next.sentence);
+		// Verbs that are one glyph each (see lowerInterfaceBytes) are not in the sentence, which
+		// spells them out: by the number the game keeps
+		const SplitInventory *inv = splitInventory();
+		if (active < 0 && inv && inv->activeVerbVar && !next.sentence.empty()) {
+			for (uint i = 0; i < verbs.size(); i++) {
+				if (verbs[i].verb.id == _scummVars[inv->activeVerbVar])
+					active = i;
+			}
+		}
 		for (uint i = 0; i < verbs.size(); i++) {
 			verbs[i].verb.active = (int)i == active;
 			next.verbs.push_back(verbs[i].verb);
@@ -1474,6 +1483,10 @@ Common::String ScummEngine::lowerInterfaceBytes(int slot) {
 				b = MIN(b + 2, bufEnd - 1);
 		} else if (*b == 127 && _game.id == GID_INDY4 && text.empty()) {
 			// The bullet before Fate of Atlantis' answers: each has its own tile
+		} else if (*b < ' ' && _game.id == GID_TENTACLE && _verbs[slot].verbid < 100) {
+			// A verb of a translated Day of the Tentacle: its whole word is one glyph, from 1 on
+			// in the German version, 21 on in the Spanish one (185 on in the Italian one)
+			text += (char)*b;
 		} else if (*b < ' ') {
 			text += ' ';
 		} else if (*b != '@') {
@@ -1588,6 +1601,7 @@ void ScummEngine::sendLowerInterfaceTexts(const LowerText &sentence, const Commo
 		width = MAX(width, w);
 		height = MAX(height, _charset->getFontHeight());
 	}
+	height++; // Some glyphs reach a row below the font's height: not into the next word
 
 	Graphics::Surface image;
 	image.create(width + 8, height * lines.size(), Graphics::PixelFormat::createFormatCLUT8());

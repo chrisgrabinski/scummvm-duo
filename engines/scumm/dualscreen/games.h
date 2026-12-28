@@ -56,6 +56,7 @@ struct SplitInventory {
 	int hiddenClass;    // Items of this class are not shown
 	int keptOut, keptOutClass; // This object is not shown while it has this class (0: none)
 	int sideVerb, numSideVerbs; // Image verbs beside the items, shown with them (Day of the Tentacle: the kids' faces)
+	int activeVerbVar;          // The number of the verb chosen (0: only known from the sentence line)
 };
 
 // Games whose items are texts in verb slots (Indiana Jones and the Last Crusade, Monkey Island's
