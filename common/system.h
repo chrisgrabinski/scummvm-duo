@@ -750,9 +750,10 @@ public:
 			kModeTalk,  ///< A conversation: verbs are the answer lines, top to bottom, then the game's scroll arrows (empty names, up first)
 			/**
 			 * A fist fight. verbs: punch high, middle and low; block high, middle and low (active: the
-			 * guard held now); step back; sucker punch; then texts that are no buttons: the names of the
+			 * guard held now); step back; sucker punch (an empty name: none); then texts that are no buttons: the names of the
 			 * two fighters, "Health" and "Power". gauges: 1 if the opponent stands at the right (else 0),
-			 * then health and power of the player and of the opponent, 0 to 100.
+			 * then health and power of the player and of the opponent, 0 to 100, then the stamina of both,
+			 * which adds to their health in the same gauge (0: the game has none).
 			 */
 			kModeFight
 		};

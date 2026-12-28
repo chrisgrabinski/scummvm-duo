@@ -68,21 +68,27 @@ struct TextInterface {
 	int talkUp, talkDown;
 };
 
-// Fist fights (Fate of Atlantis): while script runs, with verbScript handling the input, the game
+// Fist fights (Fate of Atlantis, the Last Crusade): while script runs, with verbScript handling the input, the game
 // takes a key per move and draws the fighters' names and gauges where the verbs were. The keys are
 // in variables, as they depend on who stands where: from guardKeys high, middle and low block, then
-// the three punches, then three for a step back. All from the game's scripts 24, 46-50 and 72.
+// the three punches, then three for a step back. All from the games' scripts (Fate of Atlantis 24, 46-50 and 72,
+// the Last Crusade 19, 35-46, 80 and 81).
 struct FightInterface {
 	int script, verbScript;
 	int guardKeys;             // Their first two variables hold the keys guardHigh and guardMiddle,
 	int guardHigh, guardMiddle; // whoever stands where: else it's not the version we know
-	int suckerPunchKey;
+	int suckerPunchKey;        // 0: the game has none
 	int stanceVar, stanceHigh; // The player's move; from stanceHigh: guards high, middle, low
 	int facingVar;             // Above 0: the opponent is at the right
-	int opponentVar;           // The opponent's actor
+	int opponentVar;           // The opponent's actor, whose name is shown; or, if nameString isn't 0,
+	int nameString;            // the string with the opponent's name
+	const char *opponentName;  // The name when there is none
 	const char *name;          // The player, as the game writes it
 	int health, maxHealth, power, maxPower;
 	int opponentHealth, opponentMaxHealth, opponentPower, opponentMaxPower;
+	// The Last Crusade: blows take the stamina first, which comes back, up to the health left
+	// (0: no stamina). Both are at most fullHealth there, and maxHealth isn't used
+	int stamina, opponentStamina, fullHealth;
 };
 
 /** The parts of the interface the lower screen shows. */

@@ -42,13 +42,18 @@ What counts as what (found with verb dumps on the Duo):
 
 ### Fist fights
 
-Fate of Atlantis draws the fighters' names and gauges where the verbs were, and takes a
-keypad key per move. While its fight script runs (`FightInterface` in `games.cpp`), the
+Fate of Atlantis and the Last Crusade draw the fighters' names and gauges where the verbs
+were, and take a keypad key per move. While its fight script runs (`FightInterface` in `games.cpp`), the
 engine sends `kModeFight`: the moves with their keys as verb numbers (three punches, three
 blocks, a step back, the sucker punch), the names, and `gauges` (who stands where, health and
 power in percent). A tap sends the key to the game's input script. Punches are always at the
 opponent's side. The moves' names are ours, in English: the game has no texts for them.
-Stepping back three times in a row runs away, as in the original.
+In Fate of Atlantis, stepping back three times in a row runs away, as in the original. The
+Last Crusade has no sucker punch, and its health gauge has two parts: stamina, which blows
+take first and which comes back, on top of the health.
+
+To get into a fight for a test: in the Last Crusade's gym (room 73), open the debugger
+(Ctrl+Alt+D) and enter `script 203 run`, then pick an answer.
 
 ## Taps
 
@@ -73,7 +78,7 @@ and give only what differs.
 | `inventory.weight`, `inventory.columns`, `inventory.tile-aspect` | the item area |
 | `inventory.side` | items shown apart next to the arrows (DOTT's faces: image verbs sent as negative numbers) |
 | `inventory.text-items` | `[first, last]`: these verbs (and all from 1001) are items as text tiles, which grow with their text |
-| `fight.health`, `-low`, `-critical`, `fight.power`, `fight.gauge-bg` | the gauges' colours in a fist fight (health up to 40 % and up to 20 %) |
+| `fight.health`, `-low`, `-critical`, `fight.stamina`, `fight.power`, `fight.gauge-bg` | the gauges' colours in a fist fight (health up to 40 % and up to 20 %) |
 | `characters` | per actor number, overrides of the rest |
 
 `files/duo-interface.txt` on the device holds the last state the app got (readable over

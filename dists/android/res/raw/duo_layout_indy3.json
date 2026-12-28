@@ -1,5 +1,5 @@
 {
-  "comment": "Indiana Jones and the Last Crusade: the Fate of Atlantis design in the game's own interface colours (measured on the Duo, 2026-12-19: verbs #00ab00, items #ab00ab, sentence #00abab; tile-color-active is the game's highlight colour 14, EGA yellow). Items are texts: the engine sends the item slots 101-106 as verbs, then the arrows 107/108 with empty names; they show in 2 columns of tiles that grow with their text. Verbs in 4 columns.",
+  "comment": "Indiana Jones and the Last Crusade: the Fate of Atlantis design in the game's own interface colours (measured on the Duo, 2026-12-19: verbs #00ab00, items #ab00ab, sentence #00abab; tile-color-active is the game's highlight colour 14, EGA yellow). Items are texts: the engine sends the item slots 101-106 as verbs, then the arrows 107/108 with empty names; they show in 2 columns of tiles that grow with their text. Verbs in 4 columns. fight: the colours of the game's own gauges (health green, the stamina on top of it yellow, punch power red).",
   "base": "atlantis",
   "surface": "#000000",
   "section-border-color": "#000000",
@@ -24,5 +24,13 @@
       101,
       106
     ]
+  },
+  "fight": {
+    "health": "#00ab00",
+    "health-low": "#00ab00",
+    "health-critical": "#00ab00",
+    "stamina": "#ffff57",
+    "power": "#c03028",
+    "gauge-bg": "#000000"
   }
 }

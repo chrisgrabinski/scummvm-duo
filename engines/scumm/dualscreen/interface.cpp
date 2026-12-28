@@ -1317,7 +1317,8 @@ const FightInterface *ScummEngine::activeFight() {
 void ScummEngine::updateFightInterface(const FightInterface &fight) {
 	OSystem::LowerInterface next;
 	next.mode = OSystem::LowerInterface::kModeFight;
-	next.game = _game.gameid;
+	const TextInterface *textUi = dualScreenGame(_game).text;
+	next.game = textUi ? textUi->layout : _game.gameid;
 	next.character = VAR(VAR_EGO);
 
 	const int stance = readVar(fight.stanceVar) - fight.stanceHigh;
@@ -1345,26 +1346,29 @@ void ScummEngine::updateFightInterface(const FightInterface &fight) {
 	for (int i = 0; i < 3; i++)
 		add(readVar(fight.guardKeys + i), blocks[i], i == _fightGuard);
 	add(readVar(fight.guardKeys + 6), "Step back", false);
-	add(fight.suckerPunchKey, "Sucker punch", false);
+	add(fight.suckerPunchKey, fight.suckerPunchKey ? "Sucker punch" : "", false);
 	// Texts, not keys: ids 1 to 4
-	const byte *opponent = getObjOrActorName(readVar(fight.opponentVar));
+	const byte *opponent = fight.nameString ? getStringAddress(fight.nameString) : getObjOrActorName(readVar(fight.opponentVar));
 	Common::String opponentName = opponent ? lowerInterfaceName(opponent) : Common::String();
 	add(1, fight.name, false);
-	add(2, opponentName.empty() ? Common::String("Opponent") : opponentName, false);
+	add(2, opponentName.empty() ? Common::String(fight.opponentName) : opponentName, false);
 	add(3, "Health", false);
 	add(4, "Power", false);
 
-	auto percent = [this](int value, int most) {
-		const int v = readVar(value), m = readVar(most);
+	auto percent = [](int v, int m) {
 		if (v <= 0 || m <= 0)
 			return 0;
 		return CLIP(v * 100 / m, 1, 100); // Not empty while there is some left
 	};
 	next.gauges.push_back(readVar(fight.facingVar) > 0 ? 1 : 0);
-	next.gauges.push_back(percent(fight.health, fight.maxHealth));
-	next.gauges.push_back(percent(fight.power, fight.maxPower));
-	next.gauges.push_back(percent(fight.opponentHealth, fight.opponentMaxHealth));
-	next.gauges.push_back(percent(fight.opponentPower, fight.opponentMaxPower));
+	// With stamina, a full gauge is half health, half stamina
+	const bool stamina = fight.stamina != 0;
+	next.gauges.push_back(percent(readVar(fight.health), stamina ? 2 * fight.fullHealth : readVar(fight.maxHealth)));
+	next.gauges.push_back(percent(readVar(fight.power), readVar(fight.maxPower)));
+	next.gauges.push_back(percent(readVar(fight.opponentHealth), stamina ? 2 * fight.fullHealth : readVar(fight.opponentMaxHealth)));
+	next.gauges.push_back(percent(readVar(fight.opponentPower), readVar(fight.opponentMaxPower)));
+	next.gauges.push_back(stamina ? percent(readVar(fight.stamina), 2 * fight.fullHealth) : 0);
+	next.gauges.push_back(stamina ? percent(readVar(fight.opponentStamina), 2 * fight.fullHealth) : 0);
 
 	if (_lowerInterfaceSent && next == _lowerInterface)
 		return;
@@ -1605,7 +1609,7 @@ void ScummEngine::handleLowerInterfaceTap(int what, int id) {
 		return;
 	// A move in a fist fight: its key
 	if (const FightInterface *fight = activeFight()) {
-		bool key = id == fight->suckerPunchKey;
+		bool key = id != 0 && id == fight->suckerPunchKey;
 		for (int i = 0; i < 9 && !key; i++)
 			key = readVar(fight->guardKeys + i) == id;
 		if (key)

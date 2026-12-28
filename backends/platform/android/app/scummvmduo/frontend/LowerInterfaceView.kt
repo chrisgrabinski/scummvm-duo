@@ -132,6 +132,8 @@ class LowerInterfaceStyle(json: JSONObject) {
 	val fightHealth = color(json.getJSONObject("fight"), "health")!!
 	val fightHealthLow = color(json.getJSONObject("fight"), "health-low")!!
 	val fightHealthCritical = color(json.getJSONObject("fight"), "health-critical")!!
+	/** The part of the health that comes back, for games that have it (Indiana Jones and the Last Crusade). */
+	val fightStamina = color(json.getJSONObject("fight"), "stamina")!!
 	val fightPower = color(json.getJSONObject("fight"), "power")!!
 	val fightGaugeBg = color(json.getJSONObject("fight"), "gauge-bg")!!
 
@@ -674,7 +676,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	// below, the moves: a column to step back, one to block and one to punch, the punches toward
 	// the opponent (the rows are high, middle and low), and the sucker punch apart, under them
 	private val fighting get() = state?.let {
-		it.mode == LowerInterfaceState.MODE_FIGHT && it.verbIds.size >= FIGHT_MOVES + 4 && it.gauges.size >= 5 } == true
+		it.mode == LowerInterfaceState.MODE_FIGHT && it.verbIds.size >= FIGHT_MOVES + 4 && it.gauges.size >= 7 } == true
 	/** The player's tile and the opponent's. */
 	internal val fighterRects = arrayOf(RectF(), RectF())
 
@@ -693,7 +695,10 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 
 		val top = verbSection.top + inset
 		val cw = (w - 2 * inset - 2 * gap) / 3
-		val ch = (verbSection.bottom - inset - top - 3 * gap) / 3.7f
+		// The last row only for games with a sucker punch
+		val sucker = state!!.verbNames[FIGHT_MOVES - 1].isNotEmpty()
+		val room = verbSection.bottom - inset - top
+		val ch = if (sucker) (room - 3 * gap) / 3.7f else (room - 2 * gap) / 3
 		fun cell(column: Int, row: Int, rows: Int = 1): RectF {
 			val x = inset + (if (opponentRight) column else 2 - column) * (cw + gap)
 			val y = top + row * (ch + gap)
@@ -708,7 +713,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		for (row in 0..2)
 			verbRects.add(cell(1, row))
 		verbRects.add(cell(0, 0, 3))
-		verbRects.add(RectF(inset, top + 3 * (ch + gap), w - inset, verbSection.bottom - inset))
+		if (sucker)
+			verbRects.add(RectF(inset, top + 3 * (ch + gap), w - inset, verbSection.bottom - inset))
 	}
 
 	private fun drawFight(canvas: Canvas, s: LowerInterfaceStyle, st: LowerInterfaceState) {
@@ -747,6 +753,11 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			val bar = gaugeRect(fighter, n, labelW)
 			fill.color = s.fightGaugeBg
 			canvas.drawRect(bar, fill)
+			val stamina = if (n == 0) st.gauges[5 + fighter].coerceIn(0, 100 - percent) else 0
+			if (stamina > 0) {
+				fill.color = s.fightStamina
+				canvas.drawRect(bar.left, bar.top, bar.left + bar.width() * (percent + stamina) / 100f, bar.bottom, fill)
+			}
 			fill.color = when {
 				n == 1 -> s.fightPower
 				percent <= 20 -> s.fightHealthCritical

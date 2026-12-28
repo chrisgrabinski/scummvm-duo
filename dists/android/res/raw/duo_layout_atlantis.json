@@ -40,6 +40,7 @@
     "health": "#6f9440",
     "health-low": "#d8b13e",
     "health-critical": "#b8442c",
+    "stamina": "#d8b13e",
     "power": "#048d97",
     "gauge-bg": "#2a2419"
   }

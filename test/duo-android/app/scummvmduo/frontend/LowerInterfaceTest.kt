@@ -382,9 +382,61 @@ class LowerInterfaceTest {
 		val names = (moves + listOf("Indy", opponent, "Health", "Power")).toTypedArray()
 		val view = view()
 		view.setState(LowerInterfaceState(LowerInterfaceState.MODE_FIGHT, "atlantis", "", ids, names,
-			BooleanArray(ids.size) { it == 3 + guard }, 0, 1, IntArray(0), intArrayOf(if (opponentRight) 1 else 0, health, power, 75, 25)))
+			BooleanArray(ids.size) { it == 3 + guard }, 0, 1, IntArray(0), intArrayOf(if (opponentRight) 1 else 0, health, power, 75, 25, 0, 0)))
 		sendTexts(view, "", ids, names, 6)
 		return view
+	}
+
+	/** The Last Crusade's fight: digits as keys, no sucker punch, health and stamina in one gauge. */
+	private fun crusadeFight(health: Int = 50, stamina: Int = 50): LowerInterfaceView {
+		val ids = intArrayOf(57, 54, 51, 56, 53, 50, 55, 0, 1, 2, 3, 4)
+		val names = (moves.dropLast(1) + listOf("", "Indy", "Boxing Coach", "Health", "Power")).toTypedArray()
+		val view = view()
+		view.setState(LowerInterfaceState(LowerInterfaceState.MODE_FIGHT, "indy3", "", ids, names,
+			BooleanArray(ids.size) { it == 4 }, 0, 1, IntArray(0), intArrayOf(1, health, 100, 40, 25, stamina, 20)))
+		sendTexts(view, "", ids, names, 6)
+		return view
+	}
+
+	@Test
+	fun aFightWithoutASuckerPunchHasSevenMoves() {
+		val s = style("indy3")!!
+		val view = crusadeFight()
+		val bitmap = draw(view)
+		assertEquals(7, view.verbRects.size)
+		for ((n, key) in listOf(57, 54, 51, 56, 53, 50, 55).withIndex()) {
+			val r = view.verbRects[n]
+			val t = ink(bitmap, r, if (n == 4) s.tileColorActive else s.tileColor)
+			assertNotNull("${moves[n]} is not drawn", t)
+			assertTrue("${moves[n]} $t in $r", t!!.left > r.left + 1 && t.right < r.right - 1 && t.top > r.top && t.bottom < r.bottom)
+			sent.clear()
+			tap(view, r)
+			assertEquals(moves[n], listOf(LowerInterfaceView.TAP_VERB to key), sent)
+		}
+		// Where the sucker punch would be: the last row of the three
+		assertEquals(view.verbRects[2].bottom, view.verbRects[6].bottom, 1f)
+		sent.clear()
+		touch(view, MotionEvent.ACTION_DOWN, WIDTH / 2f, HEIGHT - 2f)
+		assertEquals(emptyList<Pair<Int, Int>>(), sent)
+	}
+
+	@Test
+	fun staminaAddsToTheHealthInItsGauge() {
+		val s = style("indy3")!!
+		// Below the name, which is in the stamina's yellow
+		fun widths(health: Int, stamina: Int): Pair<Float, Float> {
+			val view = crusadeFight(health, stamina)
+			val r = view.fighterRects[0]
+			val gauges = RectF(r.centerX(), r.top + r.height() / 3, r.right, r.bottom)
+			val bitmap = draw(view)
+			return (ink(bitmap, gauges, s.fightHealth)?.right ?: 0f) to (ink(bitmap, gauges, s.fightStamina)?.right ?: 0f)
+		}
+		val (health, full) = widths(50, 50)
+		assertTrue("health $health, then stamina to $full", health in 1f..full - 50)
+		val (same, less) = widths(50, 25)
+		assertEquals(health, same, 1f)
+		assertEquals((health + full) / 2, less, 2f)
+		assertEquals(0f, widths(50, 0).second, 0f)
 	}
 
 	@Test
@@ -483,7 +535,7 @@ class LowerInterfaceTest {
 	@Test
 	fun fightPictures() {
 		val out = File("build/reports/tests/fight").apply { mkdirs() }
-		for ((name, view) in listOf("opponent-right" to fight(), "opponent-left" to fight(opponentRight = false, health = 15, opponent = "Nazi guard")))
+		for ((name, view) in listOf("crusade" to crusadeFight(stamina = 30), "opponent-right" to fight(), "opponent-left" to fight(opponentRight = false, health = 15, opponent = "Nazi guard")))
 			File(out, "$name.png").outputStream().use { draw(view).compress(Bitmap.CompressFormat.PNG, 100, it) }
 	}
 
