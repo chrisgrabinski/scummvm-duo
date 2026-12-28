@@ -20,7 +20,7 @@ the [official site](https://www.scummvm.org/). The original project README is ke
   | Game | Bottom screen |
   | --- | --- |
   | Indiana Jones and the Fate of Atlantis, The Secret of Monkey Island (CD), Monkey Island 2, Day of the Tentacle | Large verb tiles, the items as pictures in a grid, conversations as one tile per answer with scroll buttons. Each game in its own colours (Day of the Tentacle: one theme per kid) |
-  | Indiana Jones and the Last Crusade, The Secret of Monkey Island (floppy), Zak McKracken (Amiga, FM Towns), Maniac Mansion (v2) | The same layout in the game's own font and colours, the items as text in two columns of tiles. Indy3's travel destinations and Monkey Island's sword-fight insults use the conversation view |
+  | Indiana Jones and the Last Crusade, The Secret of Monkey Island (floppy), Zak McKracken (C64, DOS, Amiga, FM Towns), Maniac Mansion (v1, v2) | The same layout in the game's own font and colours, the items as text in two columns of tiles. Indy3's travel destinations and Monkey Island's sword-fight insults use the conversation view |
   | Sam & Max Hit the Road | The cardboard-box inventory stays on the bottom screen |
   | The Curse of Monkey Island | The chest stays on the bottom screen |
   | Other SCUMM games | The game's own interface strip, enlarged, on the bottom screen |

@@ -41,8 +41,10 @@ static const TextInterface kIndy3Text  = { "indy3",         101, 106, 107, 108, 
 static const TextInterface kMonkeyText = { "monkey-floppy", 101, 106, 107, 108,   0,   0 };
 // Zak McKracken, FM Towns (version 3; versions 1 and 2 have the classic interface)
 static const TextInterface kZakText    = { "zak-towns",     101, 110, 115, 116,   0,   0 };
-// Versions 2 (Zak McKracken, Maniac Mansion): the engine's inventory, all items, as 1001 and up
+// Versions 1 and 2 (Zak McKracken, Maniac Mansion): the engine's inventory, all items, as 1001 and up
 static const TextInterface kZakV2Text  = { "zak",          1001, 1200,   0,   0,   0,   0 };
+// The Commodore 64 version (version 1): the same in its own colours
+static const TextInterface kZakC64Text = { "zak-c64",      1001, 1200,   0,   0,   0,   0 };
 static const TextInterface kManiacText = { "maniac",       1001, 1200,   0,   0,   0,   0 };
 
 static const DualScreenGame kGames[] = {
@@ -60,21 +62,23 @@ static const DualScreenGame kGames[] = {
 };
 
 static const DualScreenGame kZakV2    = { GID_ZAK,    kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, true, &kZakV2Text };
+static const DualScreenGame kZakC64   = { GID_ZAK,    kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, true, &kZakC64Text };
 static const DualScreenGame kManiacV2 = { GID_MANIAC, kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, true, &kManiacText };
-static const DualScreenGame kClassic = { 0, kSplitStyleClassic, kLowerTouchItems, nullptr, false, false, false, false, false, nullptr };
 static const DualScreenGame kOther   = { 0, kSplitStyleNone,    kLowerTouchItems, nullptr, false, false, false, false, false, nullptr };
 
 const DualScreenGame &dualScreenGame(const GameSettings &game) {
-	if (game.id == GID_ZAK && game.version == 2)
-		return kZakV2;
-	if (game.id == GID_MANIAC && game.version == 2)
-		return kManiacV2;
+	// Versions 1 and 2 share one interface (version 0, the Commodore 64 Maniac Mansion, differs)
+	if (game.version == 1 || game.version == 2) {
+		if (game.id == GID_ZAK)
+			return game.platform == Common::kPlatformC64 ? kZakC64 : kZakV2;
+		if (game.id == GID_MANIAC)
+			return kManiacV2;
+	}
 	for (uint i = 0; i < ARRAYSIZE(kGames); i++) {
-		if (kGames[i].gameId == game.id && !(game.id == GID_ZAK && game.version <= 2))
+		if (kGames[i].gameId == game.id)
 			return kGames[i];
 	}
-	// Versions 1 and 2 share one interface (version 0, the Commodore 64 Maniac Mansion, differs)
-	return (game.version == 1 || game.version == 2) ? kClassic : kOther;
+	return kOther;
 }
 
 } // End of namespace Scumm

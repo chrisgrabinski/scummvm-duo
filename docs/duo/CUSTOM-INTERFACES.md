@@ -6,8 +6,8 @@ instead of showing the game's own interface pixels. The game says what it offers
 as meanings ("verb 7", "item 3"), not positions. The game's own scripts do the rest.
 
 Games: Fate of Atlantis, Monkey Island 1 (CD and floppy) and 2, Day of the Tentacle,
-Indiana Jones and the Last Crusade, Zak McKracken (versions 2 and FM Towns), Maniac
-Mansion (version 2). Which game does what is in `engines/scumm/dualscreen/games.cpp`.
+Indiana Jones and the Last Crusade, Zak McKracken (versions 1, 2 and FM Towns), Maniac
+Mansion (versions 1 and 2). Which game does what is in `engines/scumm/dualscreen/games.cpp`.
 
 ## What the engine reports
 

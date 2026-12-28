@@ -1,0 +1,9 @@
+{
+  "comment": "Zak McKracken, Commodore 64 (version 1): the Zak layout in the game's own colours (VICE palette: verbs 5 #5ca035, items and sentence 4 #7f3ba6, highlight 7 #cbd765).",
+  "base": "zak",
+  "action-color": "#7f3ba6",
+  "tile-bg": "#0d1708",
+  "tile-color": "#5ca035",
+  "tile-color-active": "#cbd765",
+  "item-color": "#7f3ba6"
+}

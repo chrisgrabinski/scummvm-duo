@@ -135,6 +135,7 @@ class LowerInterfaceStyle(json: JSONObject) {
 			"indy3" to R.raw.duo_layout_indy3,
 			"zak-towns" to R.raw.duo_layout_zak_towns,
 			"zak" to R.raw.duo_layout_zak,
+			"zak-c64" to R.raw.duo_layout_zak_c64,
 			"maniac" to R.raw.duo_layout_maniac,
 			"monkey2" to R.raw.duo_layout_monkey2,
 			"tentacle" to R.raw.duo_layout_tentacle,
