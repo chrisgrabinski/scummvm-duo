@@ -208,7 +208,9 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 
 	private static final long SETTLE_MS = 400;
 
-	private final Runnable _lookAgain = () -> {
+	private final Runnable _lookAgain = this::lookAgain;
+
+	private void lookAgain() {
 		// Asleep: the activity stops, or finds the lower screen as it was
 		if (!_started || _activity.getWindowManager().getDefaultDisplay().getState() != Display.STATE_ON)
 			return;
@@ -216,7 +218,8 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			lost();
 		else
 			show();
-	};
+	}
+
 
 	private class LowerPresentation extends Presentation implements SurfaceHolder.Callback, View.OnTouchListener {
 		private int _width, _height;
