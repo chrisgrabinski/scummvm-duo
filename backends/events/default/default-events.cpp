@@ -89,6 +89,11 @@ bool DefaultEventManager::pollEvent(Common::Event &event) {
 		// Handle autosaves if enabled
 		g_engine->handleAutoSave();
 
+#ifdef __ANDROID__
+	// ScummVM Duo: "Save and quit" in the in-game menu quits once the save is written
+	DuoMenu::poll();
+#endif
+
 	if (_eventQueue.empty()) {
 		return false;
 	}

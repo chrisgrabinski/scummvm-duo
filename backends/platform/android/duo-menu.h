@@ -44,7 +44,8 @@ enum Command {
 	kCommandLoad = 2,     // slot
 	kCommandMainMenu = 3, // ScummVM's own menu
 	kCommandLauncher = 4, // back to the library
-	kCommandDelete = 5    // slot
+	kCommandDelete = 5,   // slot
+	kCommandSaveAndQuit = 6 // slot (a free one), description; back to the library once the save is written
 };
 
 /** A save as the menu shows it. */
@@ -66,6 +67,12 @@ void command(JNIEnv *env, jobject self, jint cmd, jint slot, jstring description
  * "ScummVM menu" picked in it): ScummVM's own menu opens then.
  */
 bool open();
+
+/**
+ * Called for every event poll: goes back to the library once the save that
+ * "Save and quit" asked for is written (SCUMM saves on its next frame).
+ */
+void poll();
 
 } // End of namespace DuoMenu
 

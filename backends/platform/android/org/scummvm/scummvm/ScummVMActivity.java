@@ -1572,6 +1572,13 @@ public class ScummVMActivity extends Activity {
 	}
 
 	@Override
+	public boolean dispatchGenericMotionEvent(MotionEvent event) {
+		if (_lowerDisplay != null && _lowerDisplay.menuMotion(event))
+			return true;
+		return super.dispatchGenericMotionEvent(event);
+	}
+
+	@Override
 	public void onStart() {
 //		Log.d(ScummVM.LOG_TAG, "onStart");
 

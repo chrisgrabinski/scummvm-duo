@@ -148,6 +148,7 @@ enum Result {
 	kResultResume,
 	kResultLoad,
 	kResultSave,
+	kResultSaveAndQuit,
 	kResultMainMenu,
 	kResultLauncher
 };
@@ -198,6 +199,11 @@ public:
 				_description = request.description;
 				finish(kResultSave);
 				return;
+			case kCommandSaveAndQuit:
+				_slot = request.slot;
+				_description = request.description;
+				finish(kResultSaveAndQuit);
+				return;
 			case kCommandDelete: {
 				MetaEngine *metaEngine = g_engine->getMetaEngine();
 				const bool removed = metaEngine && metaEngine->removeSaveState(ConfMan.getActiveDomainName().c_str(), request.slot);
@@ -230,6 +236,40 @@ private:
 	Common::String _description;
 };
 
+// "Save and quit": the slot being saved to, -1 when there is none
+static int quitSlot = -1;
+static uint32 quitAsked = 0, quitChecked = 0;
+
+static void returnToLauncher() {
+	// As the main menu's "Return to Launcher" does
+	Common::Event back;
+	back.type = Common::EVENT_RETURN_TO_LAUNCHER;
+	g_system->getEventManager()->pushEvent(back);
+}
+
+void poll() {
+	if (quitSlot < 0)
+		return;
+	if (!g_engine) {
+		quitSlot = -1;
+		return;
+	}
+	const uint32 now = g_system->getMillis();
+	if (now - quitChecked < 100)
+		return;
+	quitChecked = now;
+	// The slot was free, so a save in it is the one asked for. Quitting earlier would
+	// lose it: SCUMM leaves its loop before it writes a requested save
+	MetaEngine *metaEngine = g_engine->getMetaEngine();
+	if (metaEngine && metaEngine->querySaveMetaInfos(ConfMan.getActiveDomainName().c_str(), quitSlot).isValid()) {
+		quitSlot = -1;
+		returnToLauncher();
+	} else if (now - quitAsked > 5000) {
+		quitSlot = -1;
+		g_system->displayMessageOnOSD(Common::U32String("Not saved, so the game is still open"));
+	}
+}
+
 bool open() {
 	if (!g_engine || g_engine->isPaused())
 		return false;
@@ -239,6 +279,7 @@ bool open() {
 		return false;
 
 	clearRequests();
+	quitSlot = -1;
 	if (!showMenu(""))
 		return false; // no lower display
 
@@ -264,11 +305,16 @@ bool open() {
 		}
 		return true;
 	}
-	case kResultSave: {
+	case kResultSave:
+	case kResultSaveAndQuit: {
 		const Common::Error status = g_engine->saveGameState(slot, description);
-		if (status.getCode() == Common::kNoError)
-			g_system->displayMessageOnOSD(Common::U32String("Saved"));
-		else {
+		if (status.getCode() == Common::kNoError) {
+			if (result == kResultSaveAndQuit) {
+				quitSlot = slot;
+				quitAsked = quitChecked = g_system->getMillis();
+			} else
+				g_system->displayMessageOnOSD(Common::U32String("Saved"));
+		} else {
 			GUI::MessageDialog dialog(Common::U32String("Saving failed: " + status.getDesc()));
 			dialog.runModal();
 		}
@@ -276,13 +322,9 @@ bool open() {
 	}
 	case kResultMainMenu:
 		return false;
-	case kResultLauncher: {
-		// As the main menu's "Return to Launcher" does
-		Common::Event back;
-		back.type = Common::EVENT_RETURN_TO_LAUNCHER;
-		g_system->getEventManager()->pushEvent(back);
+	case kResultLauncher:
+		returnToLauncher();
 		return true;
-	}
 	default:
 		return true;
 	}

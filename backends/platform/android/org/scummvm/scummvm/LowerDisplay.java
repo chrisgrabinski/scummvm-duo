@@ -162,6 +162,11 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 		return _presentation != null && _presentation.menu().handleKey(event);
 	}
 
+	/** A stick or hat movement: true when the menu took it. */
+	boolean menuMotion(android.view.MotionEvent event) {
+		return _presentation != null && _presentation.menu().handleMotion(event);
+	}
+
 	@Override
 	public void onDisplayAdded(int displayId) {
 		if (_started)

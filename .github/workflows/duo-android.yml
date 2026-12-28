@@ -58,7 +58,7 @@ jobs:
           java -version
           devtools/duo/test-app.sh
       - name: Upload the report
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: app-tests-${{ github.sha }}
