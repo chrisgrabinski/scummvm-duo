@@ -144,9 +144,26 @@ android {
             res.srcDirs srcProperties['srcdir'] + '/dists/android/res/'
             manifest.srcFile srcProperties['srcdir'] + '/dists/android/AndroidManifest.xml'
         }
+        // ScummVM Duo: the lower screen's tests, run by devtools/duo/test-app.sh
+        test {
+            kotlin.srcDirs srcProperties['srcdir'] + '/test/duo-android/'
+        }
     }
     lint {
         abortOnError = false
+    }
+    testOptions {
+        unitTests {
+            // The layout files are resources
+            includeAndroidResources = true
+            all {
+                systemProperty 'duo.srcdir', srcProperties['srcdir']
+                testLogging {
+                    events 'passed', 'skipped', 'failed'
+                    exceptionFormat = 'full'
+                }
+            }
+        }
     }
     // ScummVM Duo: native libraries compressed in the APK, which is then about half
     // the size; Android unpacks them once at install
@@ -175,4 +192,8 @@ dependencies {
     implementation "androidx.compose.foundation:foundation"
     implementation "androidx.compose.material3:material3"
     implementation "androidx.activity:activity-compose:1.13.0"
+
+    // The app's tests: Android's views on the build machine, drawing included
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.18.1"
 }

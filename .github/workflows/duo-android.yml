@@ -35,6 +35,35 @@ jobs:
       - name: Build and run the tests
         run: make -j"$(nproc)" test
 
+  # The app's tests (test/duo-android): the lower screen it draws, and the taps on it
+  app-tests:
+    name: App tests
+    runs-on: ubuntu-latest
+    container: scummvm/dockerized-toolchains:android
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gradle and Robolectric cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: gradle-app-tests-${{ hashFiles('dists/android/build.gradle', 'dists/android/gradle/wrapper/gradle-wrapper.properties', 'dists/android/settings.gradle') }}
+          restore-keys: gradle-app-tests-
+      - name: Run the tests
+        run: |
+          export GRADLE_USER_HOME="$HOME/.gradle"
+          java -version
+          devtools/duo/test-app.sh
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-tests-${{ github.sha }}
+          path: build-app-tests/build/reports/tests
+
   build:
     name: Build arm64 APK
     runs-on: ubuntu-latest
@@ -146,7 +175,7 @@ jobs:
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, tests, app-tests]
     runs-on: ubuntu-latest
     permissions:
       contents: write

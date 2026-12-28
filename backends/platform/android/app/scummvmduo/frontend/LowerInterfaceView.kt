@@ -128,7 +128,7 @@ class LowerInterfaceStyle(json: JSONObject) {
 	companion object {
 		// The games with a style of their own, by game id. A layout may name a "base" layout
 		// and give only what differs from it (as a CSS override of the base's tokens).
-		private val layouts = mapOf(
+		internal val layouts = mapOf(
 			"atlantis" to R.raw.duo_layout_atlantis,
 			"monkey" to R.raw.duo_layout_monkey,
 			"monkey-floppy" to R.raw.duo_layout_monkey_floppy,
@@ -230,21 +230,22 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	private val actionRect = RectF()
 	private val verbSection = RectF()
 	private val inventorySection = RectF()
-	private val verbRects = mutableListOf<RectF>()
-	private val listRect = RectF()
-	private val arrowRects = arrayOf(RectF(), RectF())
+	// internal: the tests (test/duo-android) look for the tiles' texts there and tap them
+	internal val verbRects = mutableListOf<RectF>()
+	internal val listRect = RectF()
+	internal val arrowRects = arrayOf(RectF(), RectF())
 	private var columns = 1
 	/** The items in the grid (indexes into the state's items) and in the side tiles (null: empty). */
-	private var gridItems: List<Int> = emptyList()
+	internal var gridItems: List<Int> = emptyList()
 	private var sideItems: List<Int?> = emptyList()
-	private val sideRects = mutableListOf<RectF>()
+	internal val sideRects = mutableListOf<RectF>()
 	private var tileW = 0f
 	private var tileH = 0f
 	private var scroll = 0f
 	/** The verbs in the grid, in its order (indexes into the state's verbs; text items are not). */
-	private var verbOrder: List<Int> = emptyList()
+	internal var verbOrder: List<Int> = emptyList()
 	/** Text items: their verbs, the game's arrows (up, down; empty names) and each row's height. */
-	private var textItemVerbs: List<Int> = emptyList()
+	internal var textItemVerbs: List<Int> = emptyList()
 	private var textArrows: List<Int> = emptyList()
 	private var textRowHeights: List<Float> = emptyList()
 	private var textMinH = 0f
@@ -653,12 +654,12 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 
 	// A conversation's layout
 	private val talkSection = RectF()
-	private val talkListRect = RectF()
-	private val talkArrowRects = arrayOf(RectF(), RectF())
+	internal val talkListRect = RectF()
+	internal val talkArrowRects = arrayOf(RectF(), RectF())
 	private var talkTileH = 0f
 	private var talkHeights: List<Float> = emptyList()
 	/** The answer lines and the game's own arrows (indexes into the state's verbs). */
-	private var talkLines: List<Int> = emptyList()
+	internal var talkLines: List<Int> = emptyList()
 	private var talkGameArrows: List<Int> = emptyList()
 
 	private val talking get() = state?.mode == LowerInterfaceState.MODE_TALK
@@ -669,7 +670,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		return max(0f, content - talkListRect.height())
 	}
 
-	private fun talkRect(index: Int, out: RectF): RectF {
+	internal fun talkRect(index: Int, out: RectF): RectF {
 		val gap = u(style!!.spaceSm)
 		var y = talkListRect.top - scroll
 		for (n in 0 until index)
@@ -773,7 +774,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		return max(0f, content - listRect.height())
 	}
 
-	private fun tileRect(index: Int, out: RectF): RectF {
+	internal fun tileRect(index: Int, out: RectF): RectF {
 		val gap = u(style!!.spaceSm)
 		val c = index % columns
 		val r = index / columns
@@ -783,7 +784,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	}
 
 	/** Text item tile [index] (also the empty ones after the items). */
-	private fun textTileRect(index: Int, out: RectF): RectF {
+	internal fun textTileRect(index: Int, out: RectF): RectF {
 		val gap = u(style!!.spaceSm)
 		val r = index / columns
 		var y = listRect.top - scroll
