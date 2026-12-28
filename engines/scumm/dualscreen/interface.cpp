@@ -112,6 +112,11 @@ void ScummEngine::updateScreenSnapshot() {
 	for (int i = 1; i < _numLocalObjects && !open; i++)
 		open = _objs[i].obj_nr == kBoxObject && _objs[i].state != 0;
 
+	// The box was opened on the only screen before there was a lower one: there is no picture of the
+	// scene to keep above it, and taps on the upper screen would be ignored. It stays there until closed
+	if (open && _screenSnapshotMode == OSystem::kSnapshotOff)
+		return;
+
 	// The game puts the button that opens the box, the actor 1, in the corner of the rooms that
 	// have an inventory. Allow a moment after a change of room for it to be put there.
 	Actor *button = _actors[1];

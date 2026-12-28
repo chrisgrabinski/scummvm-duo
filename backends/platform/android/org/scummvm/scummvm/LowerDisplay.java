@@ -220,7 +220,6 @@ class LowerDisplay implements DisplayManager.DisplayListener {
 			show();
 	}
 
-
 	private class LowerPresentation extends Presentation implements SurfaceHolder.Callback, View.OnTouchListener {
 		private int _width, _height;
 
