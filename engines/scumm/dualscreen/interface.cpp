@@ -1493,7 +1493,11 @@ Common::String ScummEngine::lowerInterfaceBytes(int slot) {
 			text += (char)*b;
 		}
 	}
-	text.trim();
+	// Not trim(): the verb glyphs 9, 11 and 12 count as white space
+	while (!text.empty() && (text.firstChar() == ' ' || text.firstChar() == '\n'))
+		text.deleteChar(0);
+	while (!text.empty() && (text.lastChar() == ' ' || text.lastChar() == '\n'))
+		text.deleteLastChar();
 	return text;
 }
 
