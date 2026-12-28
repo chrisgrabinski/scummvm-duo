@@ -399,8 +399,9 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 	 * One size for all the verbs in the game's font: the largest whole multiple of its pixels,
 	 * up to [size] high, at which each of them fits its tile (else only the long ones got smaller).
 	 */
-	private fun verbFontScale(st: LowerInterfaceState, padding: Float, size: Float): Int {
-		var k = fontScale(size)
+	private fun verbFontScale(s: LowerInterfaceStyle, st: LowerInterfaceState): Int {
+		val padding = verbPadding(s)
+		var k = fontScale(u(s.fontSize) * 0.8f * s.gameFontScale)
 		for (n in verbRects.indices) {
 			val i = verbOrder.getOrNull(n) ?: continue
 			val t = verbTexts[st.verbIds[i]] ?: continue
@@ -411,6 +412,12 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		}
 		return max(1, k)
 	}
+
+	/** The room around a verb's text in its tile. */
+	private fun verbPadding(s: LowerInterfaceStyle) = u(s.spaceMd) + u(s.tileBorderWidth)
+
+	/** Text items in the game's font: sized as answers are, but never larger than the verbs. */
+	private fun itemFontScale(s: LowerInterfaceStyle, st: LowerInterfaceState) = min(talkScale(s), verbFontScale(s, st))
 
 	/** A text in the game's font flowing in [r] like any text: left-aligned, wrapped at its width. */
 	private fun drawFontFlow(canvas: Canvas, t: FontText, r: RectF, padding: Float, k: Float, color: Int, shadow: Int) {
@@ -603,7 +610,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			listRect.set(ix, iy, ix + room, iy + ih)
 			textMinH = (vh - 2 * gap) / 3
 			val pad = talkPadding(s)
-			val k = talkScale(s)
+			val k = itemFontScale(s, st)
 			text.textSize = u(s.fontSize)
 			textRowHeights = textItemVerbs.chunked(columns).map { row ->
 				row.maxOf { v ->
@@ -825,7 +832,7 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 			text.color = color
 			val font = if (s.verbGameFont) verbTexts[st.verbIds[v]] else null
 			if (font != null)
-				drawFontFlow(canvas, font, r, talkPadding(s), talkScale(s).toFloat(), color, shadow)
+				drawFontFlow(canvas, font, r, talkPadding(s), itemFontScale(s, st).toFloat(), color, shadow)
 			else
 				drawFlow(canvas, st.verbNames[v], r, talkPadding(s), color, shadow)
 		}
@@ -864,8 +871,8 @@ class LowerInterfaceView(context: Context, private val send: (what: Int, id: Int
 		section(canvas, inventorySection, s)
 
 		// Verbs
-		val verbPadding = u(s.spaceMd) + u(s.tileBorderWidth)
-		val verbPixel = if (s.verbGameFont) verbFontScale(st, verbPadding, u(s.fontSize) * 0.8f * s.gameFontScale) else 0
+		val verbPadding = verbPadding(s)
+		val verbPixel = if (s.verbGameFont) verbFontScale(s, st) else 0
 		for (n in verbRects.indices) {
 			val i = verbOrder.getOrNull(n) ?: continue
 			val (color, shadow) = when {
