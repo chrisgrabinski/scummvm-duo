@@ -1305,11 +1305,12 @@ void ScummEngine::addTextArrows(OSystem::LowerInterface &next, int up, int down,
 }
 
 // The fist fight going on, if the game has them (and is a version whose variables we know)
+// (readVar: VAR() takes a byte, and these variables are above 255)
 const FightInterface *ScummEngine::activeFight() {
 	const FightInterface *fight = dualScreenGame(_game).fight;
 	if (!fight || VAR(VAR_VERB_SCRIPT) != fight->verbScript || !isScriptRunning(fight->script))
 		return nullptr;
-	return VAR(fight->guardKeys) == fight->guardHigh && VAR(fight->guardKeys + 1) == fight->guardMiddle ? fight : nullptr;
+	return readVar(fight->guardKeys) == fight->guardHigh && readVar(fight->guardKeys + 1) == fight->guardMiddle ? fight : nullptr;
 }
 
 // A fist fight: the moves as buttons, which send the game's keys, and the gauges it draws
@@ -1319,7 +1320,7 @@ void ScummEngine::updateFightInterface(const FightInterface &fight) {
 	next.game = _game.gameid;
 	next.character = VAR(VAR_EGO);
 
-	const int stance = VAR(fight.stanceVar) - fight.stanceHigh;
+	const int stance = readVar(fight.stanceVar) - fight.stanceHigh;
 	if (stance >= 0 && stance <= 2)
 		_fightGuard = stance; // Punches and steps end in the guard held before
 
@@ -1340,13 +1341,13 @@ void ScummEngine::updateFightInterface(const FightInterface &fight) {
 	static const char *const punches[] = { "High punch", "Mid punch", "Low punch" };
 	static const char *const blocks[] = { "High block", "Mid block", "Low block" };
 	for (int i = 0; i < 3; i++)
-		add(VAR(fight.guardKeys + 3 + i), punches[i], false);
+		add(readVar(fight.guardKeys + 3 + i), punches[i], false);
 	for (int i = 0; i < 3; i++)
-		add(VAR(fight.guardKeys + i), blocks[i], i == _fightGuard);
-	add(VAR(fight.guardKeys + 6), "Step back", false);
+		add(readVar(fight.guardKeys + i), blocks[i], i == _fightGuard);
+	add(readVar(fight.guardKeys + 6), "Step back", false);
 	add(fight.suckerPunchKey, "Sucker punch", false);
 	// Texts, not keys: ids 1 to 4
-	const byte *opponent = getObjOrActorName(VAR(fight.opponentVar));
+	const byte *opponent = getObjOrActorName(readVar(fight.opponentVar));
 	Common::String opponentName = opponent ? lowerInterfaceName(opponent) : Common::String();
 	add(1, fight.name, false);
 	add(2, opponentName.empty() ? Common::String("Opponent") : opponentName, false);
@@ -1354,12 +1355,12 @@ void ScummEngine::updateFightInterface(const FightInterface &fight) {
 	add(4, "Power", false);
 
 	auto percent = [this](int value, int most) {
-		const int v = VAR(value), m = VAR(most);
+		const int v = readVar(value), m = readVar(most);
 		if (v <= 0 || m <= 0)
 			return 0;
 		return CLIP(v * 100 / m, 1, 100); // Not empty while there is some left
 	};
-	next.gauges.push_back(VAR(fight.facingVar) > 0 ? 1 : 0);
+	next.gauges.push_back(readVar(fight.facingVar) > 0 ? 1 : 0);
 	next.gauges.push_back(percent(fight.health, fight.maxHealth));
 	next.gauges.push_back(percent(fight.power, fight.maxPower));
 	next.gauges.push_back(percent(fight.opponentHealth, fight.opponentMaxHealth));
@@ -1606,7 +1607,7 @@ void ScummEngine::handleLowerInterfaceTap(int what, int id) {
 	if (const FightInterface *fight = activeFight()) {
 		bool key = id == fight->suckerPunchKey;
 		for (int i = 0; i < 9 && !key; i++)
-			key = VAR(fight->guardKeys + i) == id;
+			key = readVar(fight->guardKeys + i) == id;
 		if (key)
 			runInputScript(kKeyClickArea, id, 1);
 		return;
