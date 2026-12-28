@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Space
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
 import org.scummvm.scummvm.R
@@ -241,8 +242,10 @@ class InGameMenu(context: Context, private val send: (command: Int, slot: Int, d
 				isBaselineAligned = false
 			}
 			for (i in 0 until COLUMNS)
-				row.addView(line.getOrNull(i)?.view ?: View(context),
-					LinearLayout.LayoutParams(0, if (i < line.size) ViewGroup.LayoutParams.MATCH_PARENT else 0, 1f)
+				// The gap beside a last, single save is MATCH_PARENT as well: with any other
+				// height the row would take only the gap's, 0, and hide the save
+				row.addView(line.getOrNull(i)?.view ?: Space(context),
+					LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
 						.apply { marginStart = if (i > 0) dp(12) else 0 })
 			grid.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 				.apply { bottomMargin = dp(12) })

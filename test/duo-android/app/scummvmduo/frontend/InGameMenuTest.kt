@@ -8,6 +8,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -108,6 +109,23 @@ class InGameMenuTest {
 		assertEquals("resume", menu.selectedId)
 		menu.press(RIGHT)
 		assertEquals("slot1", menu.selectedId)
+	}
+
+	/** The saves' tiles: the only views that take a long press. */
+	private fun tiles(view: View): List<View> =
+		if (view.isLongClickable) listOf(view)
+		else (view as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { tiles(g.getChildAt(it)) } } ?: emptyList()
+
+	@Test
+	fun everySaveIsVisibleInFullSize() {
+		for (count in 1..5) {
+			val tiles = tiles(open(state(list = saves.take(count))))
+			assertEquals(count, tiles.size)
+			for (tile in tiles) {
+				assertTrue("$count saves: ${tile.width}x${tile.height}", tile.width > 300 && tile.height > 250)
+				assertTrue("$count saves: the row hides its tile", (tile.parent as View).height >= tile.height)
+			}
+		}
 	}
 
 	@Test
