@@ -55,6 +55,9 @@ take first and which comes back, on top of the health.
 
 To get into a fight for a test: in the Last Crusade's gym (room 73), open the debugger
 (Ctrl+Alt+D) and enter `script 203 run`, then pick an answer.
+From any room, `script 33 run` starts a fight with a guard on the zeppelin. For the mirrored
+buttons, swap the fighters during it: `actor 1 x 172`, `actor 10 x 140`, `actor 1 anim 248`,
+`actor 10 anim 249`, `script 35 run`. Don't save after this: the game's state is mixed up.
 
 ## Taps
 
