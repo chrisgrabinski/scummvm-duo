@@ -792,6 +792,14 @@ void OSystem_Android::quit() {
 
 	AndroidMixerManager *mixerManager = dynamic_cast<AndroidMixerManager *>(_mixerManager);
 
+	// ScummVM ended before initBackend(), as commands like --add do: neither the
+	// mixer nor the timer thread was started
+	if (!mixerManager) {
+		JNI::wakeupForQuit();
+		JNI::setReadyForEvents(false);
+		return;
+	}
+
 	mixerManager->signalQuit();
 	_timer_thread_exit = true;
 
